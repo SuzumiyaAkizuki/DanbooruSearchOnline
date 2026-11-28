@@ -97,22 +97,16 @@ if __name__ in {'__main__', '__mp_main__'}:
         asyncio.create_task(background_init_tasks())
 
     @app.on_shutdown
-    def _shutdown():
-        async def force_sync_all():
-            await asyncio.gather(
-                counter.force_sync(),
-                telemetry.force_sync(),
-                traffic_attribution.force_sync(),
-            )
-
-        try:
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                loop.create_task(force_sync_all())
-            else:
-                asyncio.run(force_sync_all())
-        except Exception as exc:
-            print(f'[UI] 关机同步失败: {exc}')
+    async def _shutdown():
+        results = await asyncio.gather(
+            counter.force_sync(),
+            telemetry.force_sync(),
+            traffic_attribution.force_sync(),
+            return_exceptions=True,
+        )
+        for result in results:
+            if isinstance(result, BaseException):
+                print(f'[UI] 关机同步失败: {result}', flush=True)
 
     app.mount('/api', api_app)
 

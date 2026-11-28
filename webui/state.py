@@ -54,7 +54,6 @@ class PageState:
     group_render_limits: dict[str, int] = field(default_factory=dict)
     group_expanded_names: set[str] = field(default_factory=set)
     group_scroll_positions: dict[str, int] = field(default_factory=dict)
-    group_render_key: tuple[str, ...] = ()
     group_candidate_sources: dict[str, str] = field(default_factory=dict)
 
     artist_rec_rows: list[dict] = field(default_factory=list)

@@ -139,7 +139,6 @@ async def consume_latest_recommendation_requests(
     fetch: Callable[[dict], Awaitable[dict]],
     apply: Callable[[dict, dict], Awaitable[None]],
     client_alive: Callable[[], bool],
-    report_error: Callable[[Exception], None] | None = None,
 ) -> None:
     """顺序消费最新快照，计算完成后丢弃已经过期的结果。"""
     while controller._pending_recommendation_request is not None:
@@ -151,8 +150,6 @@ async def consume_latest_recommendation_requests(
             result = await fetch(request)
         except Exception as exc:
             _report_failure(exc, request, 'fetch', started)
-            if report_error is not None:
-                report_error(exc)
             continue
         if request['generation'] != controller._recommendation_generation:
             continue

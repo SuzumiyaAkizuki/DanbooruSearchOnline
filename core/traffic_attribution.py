@@ -20,8 +20,13 @@ from collections.abc import Mapping
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import urlsplit
+
+from tldextract import TLDExtract
+
+from core.latency import BUCKET_LABELS, latency_bucket
+from core.metric_sync import MetricSync
 
 from platform_utils import (
     PLATFORM,
@@ -100,7 +105,6 @@ _OUTCOME_REASONS = frozenset({
     *_KNOWN_HTTP_OUTCOME_REASONS,
 })
 _CLIENT_FAMILIES = frozenset({"browser", "python", "node", "curl", "java", "unknown"})
-_LATENCY_BUCKETS = (100, 250, 500, 1_000, 2_000, 5_000, 10_000, 30_000, 60_000, 120_000)
 _LIMIT_BUCKETS = frozenset({"none", "1_20", "21_100", "101_plus"})
 _TOP_K_BUCKETS = frozenset({"none", "1_10", "11_50", "51_plus"})
 _MIN_COOC_BUCKETS = frozenset({"none", "1_3", "4_10", "11_plus"})
@@ -113,13 +117,7 @@ _PARAMETER_BUCKETS = frozenset(
     for segmentation in _SEGMENTATION_MODES
 )
 
-# Common multi-label public suffixes used only when tldextract is unavailable.
-# Production installs tldextract with its bundled PSL snapshot; the fallback
-# keeps local/offline behavior conservative and deterministic.
-_FALLBACK_MULTI_LABEL_SUFFIXES = frozenset({
-    "co.jp", "co.kr", "co.uk", "com.au", "com.br", "com.cn", "com.hk",
-    "com.sg", "com.tw", "net.au", "net.cn", "org.au", "org.cn", "org.uk",
-})
+_extract_domain = TLDExtract(suffix_list_urls=(), cache_dir=None, include_psl_private_domains=True)
 _SHARED_HOSTING_SUFFIXES = (
     ".hf.space",
     ".ms.show",
@@ -155,18 +153,11 @@ _minute_counts: dict[tuple[str, str, str, str, str, str], int] = {}
 _active_requests = 0
 _enabled_at = ""
 _last_sync = 0.0
-_sync_lock: Optional[asyncio.Lock] = None
+_sync = MetricSync()
 _safe_parameter_context: ContextVar[dict[str, Any] | None] = ContextVar(
     "danbooru_rest_safe_attribution_parameters",
     default=None,
 )
-
-
-def _get_sync_lock() -> asyncio.Lock:
-    global _sync_lock
-    if _sync_lock is None:
-        _sync_lock = asyncio.Lock()
-    return _sync_lock
 
 
 def _now() -> datetime:
@@ -187,19 +178,6 @@ def _sanitize_client_name(value: Any) -> str:
     if not _CLIENT_RE.fullmatch(text):
         return ""
     return text.lower()
-
-
-def _fallback_registered_domain(host: str) -> str:
-    for suffix in _SHARED_HOSTING_SUFFIXES:
-        if host.endswith(suffix) and host != suffix.lstrip("."):
-            return host
-    labels = host.split(".")
-    if len(labels) < 2:
-        return ""
-    last_two = ".".join(labels[-2:])
-    if last_two in _FALLBACK_MULTI_LABEL_SUFFIXES and len(labels) >= 3:
-        return ".".join(labels[-3:])
-    return last_two
 
 
 def _registered_domain(value: Any) -> str:
@@ -225,18 +203,11 @@ def _registered_domain(value: Any) -> str:
     for suffix in _SHARED_HOSTING_SUFFIXES:
         if host.endswith(suffix) and host != suffix.lstrip("."):
             return host
-    try:
-        import tldextract
-
-        extracted = tldextract.TLDExtract(
-            suffix_list_urls=(),
-            include_psl_private_domains=True,
-        )(host)
-        if extracted.domain and extracted.suffix:
-            return f"{extracted.domain}.{extracted.suffix}".lower()
-    except Exception:
-        pass
-    return _fallback_registered_domain(host)
+    extracted = _extract_domain(host)
+    if extracted.domain and extracted.suffix:
+        return f"{extracted.domain}.{extracted.suffix}".lower()
+    # Preserve grouping for hosts whose suffix is absent from the bundled PSL.
+    return ".".join(host.split(".")[-2:])
 
 
 def _client_family(user_agent: Any) -> str:
@@ -407,13 +378,6 @@ def note_request_error(
             else _default_outcome_reason(int(status_code))
         )
     context["_outcome_reason"] = reason
-
-
-def _latency_bucket(duration_ms: float) -> str:
-    for limit in _LATENCY_BUCKETS:
-        if duration_ms <= limit:
-            return f"le_{limit}"
-    return f"gt_{_LATENCY_BUCKETS[-1]}"
 
 
 def _status_class(status_code: int) -> str:
@@ -612,7 +576,7 @@ async def finish_request(
         endpoint,
         _status_class(int(status_code)),
         observation.client_family,
-        _latency_bucket(duration_ms),
+        latency_bucket(duration_ms),
         limit_bucket,
         top_k_bucket,
         f"{min_cooc_bucket}:{mode_bucket}",
@@ -654,7 +618,7 @@ def _sanitize_record(raw: Any) -> tuple[_RecordKey, dict[str, Any]] | None:
     endpoint = str(raw.get("endpoint") or "")
     status_class = str(raw.get("status_class") or "")
     client_family = str(raw.get("client_family") or "")
-    latency_bucket = str(raw.get("latency_bucket") or "")
+    bucket = str(raw.get("latency_bucket") or "")
     limit_bucket = str(raw.get("limit_bucket") or "")
     top_k_bucket = str(raw.get("top_k_bucket") or "")
     parameter_bucket = str(raw.get("parameter_bucket") or "")
@@ -667,7 +631,7 @@ def _sanitize_record(raw: Any) -> tuple[_RecordKey, dict[str, Any]] | None:
         or endpoint not in _ENDPOINTS
         or status_class not in _STATUS_CLASSES
         or client_family not in _CLIENT_FAMILIES
-        or latency_bucket not in {*(f"le_{value}" for value in _LATENCY_BUCKETS), f"gt_{_LATENCY_BUCKETS[-1]}"}
+        or bucket not in BUCKET_LABELS
         or limit_bucket not in _LIMIT_BUCKETS
         or top_k_bucket not in _TOP_K_BUCKETS
         or parameter_bucket not in _PARAMETER_BUCKETS
@@ -713,7 +677,7 @@ def _sanitize_record(raw: Any) -> tuple[_RecordKey, dict[str, Any]] | None:
         endpoint,
         status_class,
         client_family,
-        latency_bucket,
+        bucket,
         limit_bucket,
         top_k_bucket,
         parameter_bucket,
@@ -851,33 +815,33 @@ def _sync_remote_task(additions: _MetricMap, enabled_at: str) -> tuple[bool, str
 
 
 async def _perform_sync() -> None:
+    await _sync.run(_sync_pending)
+
+
+async def _sync_pending() -> None:
     global _dirty_records, _memory_records, _enabled_at, _last_sync
-    lock = _get_sync_lock()
-    if lock.locked():
+
+    if not _dirty_records:
         return
-    async with lock:
-        if not _dirty_records:
-            return
-        additions = {key: _copy_metric(metric) for key, metric in _dirty_records.items()}
-        _dirty_records.clear()
-        loop = asyncio.get_running_loop()
-        try:
-            success, enabled_at, merged = await loop.run_in_executor(
-                None,
-                _sync_remote_task,
-                additions,
-                _enabled_at,
-            )
-        except Exception as exc:
-            _dirty_records = _merge_record_maps(additions, _dirty_records)
-            print(f"[TrafficAttribution] 同步任务异常，增量已回滚: {exc}", flush=True)
-            return
-        if not success:
-            _dirty_records = _merge_record_maps(additions, _dirty_records)
-            return
-        _enabled_at = enabled_at
-        _memory_records = _merge_record_maps(merged, _dirty_records)
-        _last_sync = time.time()
+    additions = {key: _copy_metric(metric) for key, metric in _dirty_records.items()}
+    _dirty_records.clear()
+    loop = asyncio.get_running_loop()
+    try:
+        success, enabled_at, merged = await loop.run_in_executor(
+            None,
+            _sync_remote_task,
+            additions,
+            _enabled_at,
+        )
+    except Exception as exc:
+        print(f"[TrafficAttribution] 同步任务异常，增量已回滚: {exc}", flush=True)
+        success = False
+    if not success:
+        _dirty_records = _merge_record_maps(additions, _dirty_records)
+        return
+    _enabled_at = enabled_at
+    _memory_records = _merge_record_maps(merged, _dirty_records)
+    _last_sync = time.time()
 
 
 def _check_sync() -> None:
@@ -886,7 +850,7 @@ def _check_sync() -> None:
         return
     dirty_count = sum(metric.get("count", 0) for metric in _dirty_records.values())
     if time.time() - _last_sync > ATTRIBUTION_SYNC_INTERVAL or dirty_count >= ATTRIBUTION_SYNC_THRESHOLD:
-        asyncio.create_task(_perform_sync())
+        _sync.schedule(_sync_pending)
 
 
 async def init() -> None:
@@ -946,12 +910,12 @@ def get_admin_snapshot() -> dict[str, Any]:
 async def force_sync() -> None:
     _flush_pending(all_sources=True)
     _prune_expired_records()
-    await _perform_sync()
+    await _sync.run(_sync_pending, wait=True)
 
 
 def _reset_for_tests() -> None:
     """Reset module state for isolated unit tests."""
-    global _active_requests, _enabled_at, _last_sync, _sync_lock
+    global _active_requests, _enabled_at, _last_sync, _sync
     _memory_records.clear()
     _dirty_records.clear()
     _pending_records.clear()
@@ -960,5 +924,5 @@ def _reset_for_tests() -> None:
     _active_requests = 0
     _enabled_at = ""
     _last_sync = 0.0
-    _sync_lock = None
+    _sync = MetricSync()
     _safe_parameter_context.set(None)

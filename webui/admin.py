@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from core.admin_auth import (
     AdminAuth, AdminConfig, FLOW_COOKIE, FLOW_TTL,
@@ -71,14 +71,17 @@ def create_admin_router(config: AdminConfig | None = None, *, auth: AdminAuth | 
     async def page(request: Request):
         # Both tabs use the same shell; no separate developer-style admin page.
         from core.api_keys import get_key_service
-        html = asset("index.html")
-        if get_key_service().config.mode != "off":
-            from webui.developer import embedded_key_panel
-            html = html.replace('<!-- KEY_WORKSPACE -->', embedded_key_panel())
+        from webui.developer import key_panel_context, templates
+
+        show_key_panel = get_key_service().config.mode != "off"
+        context = key_panel_context(id_prefix="key-") if show_key_panel else {}
+        html = templates.get_template("admin/index.html").render(show_key_panel=show_key_panel, **context)
         return HTMLResponse(html, headers=SECURITY_HEADERS)
 
     @router.get("/assets/{name}")
     async def static_asset(name: str):
+        if name == "echarts.min.js":
+            return FileResponse(ASSETS.parent / "echarts" / name, media_type="text/javascript", headers=SECURITY_HEADERS)
         types = {"admin.css": "text/css", "admin.js": "text/javascript"}
         if name not in types:
             return json({"error": "not_found"}, 404)

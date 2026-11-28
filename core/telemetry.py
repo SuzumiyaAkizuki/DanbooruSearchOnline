@@ -14,7 +14,10 @@ import time
 import uuid
 from collections import Counter
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
+
+from core.latency import BUCKET_LABELS, latency_bucket, summarize_latency
+from core.metric_sync import MetricSync
 
 from platform_utils import CounterConfig, get_counter_cfg, read_bytes, upload_bytes
 
@@ -60,7 +63,6 @@ TIMING_NAMES = frozenset({
 })
 
 FEEDBACK_TYPES = frozenset({"search_bad_case", "translation_error"})
-TIMING_BUCKET_LIMITS_MS = (100, 250, 500, 1_000, 2_000, 5_000, 10_000, 30_000, 60_000, 120_000)
 MAX_FEEDBACKS = 500
 SYNC_INTERVAL = 1_800
 SYNC_THRESHOLD = 200
@@ -77,25 +79,11 @@ _dirty_timings: dict[str, dict[str, Any]] = {}
 _memory_feedbacks: list[dict[str, Any]] = []
 _dirty_feedbacks: list[dict[str, Any]] = []
 _last_sync: float = 0.0
-_sync_lock: Optional[asyncio.Lock] = None
-
-
-def _get_sync_lock() -> asyncio.Lock:
-    global _sync_lock
-    if _sync_lock is None:
-        _sync_lock = asyncio.Lock()
-    return _sync_lock
+_sync = MetricSync()
 
 
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def _bucket_name(duration_ms: float) -> str:
-    for limit in TIMING_BUCKET_LIMITS_MS:
-        if duration_ms <= limit:
-            return f"le_{limit}"
-    return f"gt_{TIMING_BUCKET_LIMITS_MS[-1]}"
 
 
 def _new_timing() -> dict[str, Any]:
@@ -122,10 +110,6 @@ def _sanitize_timings(value: Any) -> dict[str, dict[str, Any]]:
     result: dict[str, dict[str, Any]] = {}
     if not isinstance(value, dict):
         return result
-    valid_buckets = {
-        *(f"le_{limit}" for limit in TIMING_BUCKET_LIMITS_MS),
-        f"gt_{TIMING_BUCKET_LIMITS_MS[-1]}",
-    }
     for metric, raw in value.items():
         if metric not in TIMING_NAMES or not isinstance(raw, dict):
             continue
@@ -138,7 +122,7 @@ def _sanitize_timings(value: Any) -> dict[str, dict[str, Any]]:
         raw_buckets = raw.get("buckets", {})
         if isinstance(raw_buckets, dict):
             for bucket, raw_count in raw_buckets.items():
-                if bucket not in valid_buckets:
+                if bucket not in BUCKET_LABELS:
                     continue
                 try:
                     bucket_count = int(raw_count)
@@ -281,64 +265,60 @@ def _sync_remote_task(
 
 
 async def _perform_sync() -> None:
+    await _sync.run(_sync_pending)
+
+
+async def _sync_pending() -> None:
     global _last_sync
-    lock = _get_sync_lock()
-    if lock.locked():
+
+    dirty_timing_count = sum(item.get("count", 0) for item in _dirty_timings.values())
+    if not (_dirty_counters or dirty_timing_count or _dirty_feedbacks):
         return
-    async with lock:
-        dirty_timing_count = sum(item.get("count", 0) for item in _dirty_timings.values())
-        if not (_dirty_counters or dirty_timing_count or _dirty_feedbacks):
-            return
 
-        counter_adds = dict(_dirty_counters)
-        timing_adds = {
-            metric: {
-                "count": item["count"],
-                "sum_ms": item["sum_ms"],
-                "buckets": dict(item.get("buckets", {})),
-            }
-            for metric, item in _dirty_timings.items()
+    counter_adds = dict(_dirty_counters)
+    timing_adds = {
+        metric: {
+            "count": item["count"],
+            "sum_ms": item["sum_ms"],
+            "buckets": dict(item.get("buckets", {})),
         }
-        feedback_adds = list(_dirty_feedbacks)
-        _dirty_counters.clear()
-        _dirty_timings.clear()
-        _dirty_feedbacks.clear()
+        for metric, item in _dirty_timings.items()
+    }
+    feedback_adds = list(_dirty_feedbacks)
+    _dirty_counters.clear()
+    _dirty_timings.clear()
+    _dirty_feedbacks.clear()
 
-        loop = asyncio.get_running_loop()
-        try:
-            success, counters, timings, feedbacks = await loop.run_in_executor(
-                None,
-                _sync_remote_task,
-                counter_adds,
-                timing_adds,
-                feedback_adds,
-            )
-        except Exception as exc:
-            _dirty_counters.update(counter_adds)
-            restored = _merge_timings(_dirty_timings, timing_adds)
-            _dirty_timings.clear()
-            _dirty_timings.update(restored)
-            _dirty_feedbacks[:0] = feedback_adds
-            print(f"[Telemetry] 同步任务异常，增量已回滚: {exc}", flush=True)
-            return
-        if success:
-            _last_sync = time.time()
-            counters.update(_dirty_counters)
-            timings = _merge_timings(timings, _dirty_timings)
-            feedbacks = _merge_feedbacks(feedbacks, _dirty_feedbacks)
-            _memory_counters.clear()
-            _memory_counters.update(counters)
-            _memory_timings.clear()
-            _memory_timings.update(timings)
-            _memory_feedbacks.clear()
-            _memory_feedbacks.extend(feedbacks)
-            return
+    loop = asyncio.get_running_loop()
+    try:
+        success, counters, timings, feedbacks = await loop.run_in_executor(
+            None,
+            _sync_remote_task,
+            counter_adds,
+            timing_adds,
+            feedback_adds,
+        )
+    except Exception as exc:
+        print(f"[Telemetry] 同步任务异常，增量已回滚: {exc}", flush=True)
+        success = False
+    if success:
+        _last_sync = time.time()
+        counters.update(_dirty_counters)
+        timings = _merge_timings(timings, _dirty_timings)
+        feedbacks = _merge_feedbacks(feedbacks, _dirty_feedbacks)
+        _memory_counters.clear()
+        _memory_counters.update(counters)
+        _memory_timings.clear()
+        _memory_timings.update(timings)
+        _memory_feedbacks.clear()
+        _memory_feedbacks.extend(feedbacks)
+        return
 
-        _dirty_counters.update(counter_adds)
-        restored = _merge_timings(_dirty_timings, timing_adds)
-        _dirty_timings.clear()
-        _dirty_timings.update(restored)
-        _dirty_feedbacks[:0] = feedback_adds
+    _dirty_counters.update(counter_adds)
+    restored = _merge_timings(_dirty_timings, timing_adds)
+    _dirty_timings.clear()
+    _dirty_timings.update(restored)
+    _dirty_feedbacks[:0] = feedback_adds
 
 
 def _check_sync() -> None:
@@ -351,7 +331,7 @@ def _check_sync() -> None:
         + len(_dirty_feedbacks)
     )
     if time.time() - _last_sync > SYNC_INTERVAL or dirty_count >= SYNC_THRESHOLD:
-        asyncio.create_task(_perform_sync())
+        _sync.schedule(_sync_pending)
 
 
 async def init() -> None:
@@ -403,7 +383,7 @@ async def record_timing(metric_name: str, duration_ms: float) -> None:
     if not math.isfinite(duration_ms) or duration_ms < 0:
         raise ValueError("duration_ms must be a finite non-negative number")
     rounded = int(round(duration_ms))
-    bucket = _bucket_name(duration_ms)
+    bucket = latency_bucket(duration_ms)
     for target_map in (_memory_timings, _dirty_timings):
         target = target_map.setdefault(metric_name, _new_timing())
         target["count"] += 1
@@ -460,27 +440,12 @@ async def add_feedback(
     return dict(entry)
 
 
-def _timing_p95_ms(timing: dict[str, Any]) -> int | None:
-    count = int(timing.get("count", 0))
-    if count <= 0:
-        return None
-    target = max(1, math.ceil(count * 0.95))
-    cumulative = 0
-    buckets = timing.get("buckets", {})
-    for limit in TIMING_BUCKET_LIMITS_MS:
-        cumulative += int(buckets.get(f"le_{limit}", 0))
-        if cumulative >= target:
-            return limit
-    return TIMING_BUCKET_LIMITS_MS[-1]
-
-
 def get_snapshot() -> dict[str, Any]:
     timings: dict[str, Any] = {}
     for metric, raw in _sanitize_timings(_memory_timings).items():
         timings[metric] = {
             **raw,
-            "average_ms": round(raw["sum_ms"] / raw["count"], 1) if raw["count"] else None,
-            "p95_ms": _timing_p95_ms(raw),
+            **summarize_latency(raw),
         }
     return {
         "schema_version": TELEMETRY_SCHEMA_VERSION,
@@ -499,4 +464,4 @@ def get_feedbacks() -> list[dict[str, Any]]:
 
 
 async def force_sync() -> None:
-    await _perform_sync()
+    await _sync.run(_sync_pending, wait=True)

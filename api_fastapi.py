@@ -151,14 +151,6 @@ class RelatedIn(BaseModel):
     target_categories: list[CategoryName] | None = None
 
 
-class RelatedTagOut(BaseModel):
-    tag: str
-    cn_name: str
-    category: str = ""
-    sources: list[str]
-    wiki: str = ""
-
-
 class SearchOut(BaseModel):
     api_key_notice: str = Field(default=API_KEY_NOTICE, description="当前 API Key 与限流政策说明")
     tags_all: str
@@ -172,14 +164,6 @@ class ArtistIn(BaseModel):
     limit: int = Field(30, ge=1, le=100)
     min_cooc: int = Field(3, ge=1, le=100)
     show_nsfw: bool = True
-
-
-class ArtistOut(BaseModel):
-    artist: str
-    cooc_count: int
-    post_count: int
-    sources: list[str]
-    top_tags: list[str]
 
 
 async def _correct_tags(tagger: DanbooruTagger, tags: list[str]) -> tuple[list[str], list[str], dict[str, str]]:

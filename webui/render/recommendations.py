@@ -385,7 +385,7 @@ def clear_group_expansion(controller):
 
 
 @measure('group_render')
-def render_group_expansion(controller: Any, group_data: list, selected_tags: list[str], show_nsfw: bool) -> None:
+def render_group_expansion(controller: Any, group_data: list) -> None:
     root = controller.group_expansion_container
     if root is None:
         return
@@ -413,10 +413,9 @@ def render_group_expansion(controller: Any, group_data: list, selected_tags: lis
             with root:
                 expansion = ui.expansion('', icon='label', value=False).classes('w-full').props('dense')
                 expansion.on('update:model-value', lambda e, g=name: _group_changed(controller, g, e))
-            view = SimpleNamespace(root=expansion, body=None, rows={}, more=None, info=info,
-                                   selected_tags=list(selected_tags), show_nsfw=show_nsfw)
+            view = SimpleNamespace(root=expansion, body=None, rows={}, more=None)
             views[name] = view
-        view.info, view.selected_tags, view.show_nsfw = info, list(selected_tags), show_nsfw
+        view.info = info
         label = f"{info.get('group_cn_name', name.replace('tag_group:', ''))} ({len(info['tags'])} 个标签)"
         if view.root.text != label:
             view.root.set_text(label)
@@ -479,8 +478,7 @@ def render_group_page(controller, name):
     if hidden:
         if view.more is None:
             async def load_more():
-                await controller._load_more_group_tags(name, len(view.info['tags']),
-                    [view.info], view.selected_tags, view.show_nsfw)
+                await controller._load_more_group_tags(name)
             with view.body:
                 view.more = ui.button('', icon='expand_more', on_click=load_more).props(
                     'dense flat color=primary').classes('col-span-2 text-xs')

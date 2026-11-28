@@ -12,12 +12,7 @@
   const performanceLabels = {event_loop_lag:"事件循环延迟",browser_roundtrip:"浏览器往返",recommendation_wait:"推荐等待",recommendation_compute:"推荐计算",selected_render:"已选标签渲染",history_render:"历史记录渲染",favorites_render:"收藏渲染",related_render:"相关标签渲染",artist_render:"画师渲染",group_render:"标签分组渲染",group_page_render:"分组翻页渲染"};
   const reasonLabels = {success:"成功",redirect:"重定向",anonymous_rate_limited:"匿名池 · 频率限制",anonymous_concurrency_limited:"匿名池 · 并发限制",key_rate_limited:"Key · 频率限制",key_concurrency_limited:"Key · 并发限制",rest_rate_limited:"服务整体 · 频率限制",rest_concurrency_limited:"服务整体 · 并发限制",authentication_rate_limited:"认证前置限流",anonymous_daily_quota_exhausted:"匿名池日额度不足",key_daily_quota_exhausted:"Key 日额度不足",invalid_api_key:"无效 Key",registration_mismatch:"Client / Site 登记不匹配",preview_account_required:"账号无预览权限",validation_json:"JSON 格式错误",validation_missing:"缺少必填参数",validation_literal:"参数枚举错误",validation_bounds:"参数超出范围",validation_type:"参数类型错误",validation_other:"其他参数校验错误",not_found:"接口不存在",method_not_allowed:"请求方法错误",client_error_other:"其他客户端错误",server_error:"服务端错误",legacy_unknown:"历史原因未采集"};
   const reasonName = (key) => reasonLabels[key] || key;
-  const latencyBucket = (key) => {
-    const limits=[100,250,500,1000,2000,5000,10000,30000,60000,120000];
-    if(key==="gt_120000")return "> 120 s";
-    const index=limits.findIndex(limit=>key===`le_${limit}`);
-    return index<0?(key || "—"):`${index?duration(limits[index-1]):"0 ms"}–${duration(limits[index])}`;
-  };
+  const latencyBucket = (key) => snapshot?.latency_bucket_labels?.[key] || key || "—";
   const presentNumber = (v) => v == null ? "—" : number(v);
   const bytes = (v) => v == null ? "—" : `${(v / 1024 / 1024).toFixed(1)} MiB`;
   const sourceName = (r) => r.source_kind === "anonymous" ? `未声明 · ${r.source_name || r.client_family || "unknown"}` : r.source_kind === "declared" ? `声明 · ${r.source_name || "未命名"}${r.source_site ? " · " + r.source_site : ""}` : [r.source_kind || "无来源维度", r.source_name, r.source_site].filter(Boolean).join(" · ");
@@ -45,6 +40,7 @@
   function notice(text) { $("status").textContent = text; $("status").hidden = !text; }
   function clearPrivateView() {
     window.keyPortal?.clear();
+    disposeCharts($("overview"));
     csrf = null; snapshot = null; clearTimeout(expiry);
     detailRows=[];detailPage=0;
     $("dashboard").hidden = true; $("account").hidden = true; $("login").hidden = false;
@@ -72,93 +68,133 @@
     expiry = setTimeout(() => {clearPrivateView(); notice("后台登录已过期，请重新登录。"); session().catch(() => {});}, data.expires_in * 1000);
     return true;
   }
-  function svgNode(name, attrs = {}, text) {
-    const node = document.createElementNS("http://www.w3.org/2000/svg", name);
-    Object.entries(attrs).forEach(([key,value]) => node.setAttribute(key, value));
-    if (text != null) node.textContent = text;
-    return node;
+  const chartInstances = new Map();
+  const chartResize = new ResizeObserver((entries) => {
+    for (const {target, contentRect} of entries) {
+      if (contentRect.width > 0) chartInstances.get(target)?.resize({width: contentRect.width});
+    }
+  });
+  const chartColor = (name) => getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim();
+  const axisLabels = () => ({color: chartColor("muted"), hideOverlap:true});
+  const valueAxis = () => ({
+    type:"value", min:0, axisLabel:axisLabels(),
+    splitLine:{lineStyle:{color:chartColor("line")}},
+  });
+
+  function disposeCharts(root) {
+    for (const [host, chart] of chartInstances) {
+      if (!root.contains(host)) continue;
+      chartResize.unobserve(host);
+      chart.dispose();
+      chartInstances.delete(host);
+    }
   }
+
+  function plot(root, label, height, option) {
+    let host = root.querySelector(":scope > .chart-plot");
+    if (!host) {
+      host = document.createElement("div");
+      host.className = "chart-plot";
+      root.replaceChildren(host);
+      const instance = echarts.init(host, null, {renderer:"svg", width:root.clientWidth || 480, height});
+      chartInstances.set(host, instance);
+      chartResize.observe(host);
+    }
+    host.setAttribute("role", "img");
+    host.setAttribute("aria-label", label);
+    chartInstances.get(host).setOption({
+      animation:false, textStyle:{fontFamily:'"Segoe UI", "Microsoft YaHei", sans-serif', fontSize:11},
+      tooltip:{trigger:"axis", renderMode:"richText", confine:true}, ...option,
+    }, {notMerge:true});
+  }
+
+  function emptyChart(root, text) {
+    disposeCharts(root);
+    const message = document.createElement("p");
+    message.className = "chart-empty";
+    message.textContent = text;
+    root.replaceChildren(message);
+  }
+
   function chart(id, items, trend = false) {
-    const root = $(id); root.replaceChildren();
-    if (!items.length || !items.some((item) => item.count != null)) {
-      const p = document.createElement("p"); p.className = "chart-empty"; p.textContent = "暂无可用观测数据"; root.append(p); return;
+    const root = $(id);
+    if (!items.some((item) => item.count != null)) {
+      emptyChart(root, "暂无可用观测数据");
+      return;
     }
-    const width = Math.max(280, root.clientWidth || 480), height = trend ? 210 : 125, left = 38, bottom = 30;
-    const top = 18, plot = height - bottom - top;
-    const max = Math.max(...items.map((item) => item.count || 0), 1);
-    const step = (width - left - 10) / items.length;
-    const chartTitle = id === "history-chart" ? "事件循环平均延迟（毫秒）" : id === "error-trend" ? "每小时拒绝与错误：429、其他 4xx、5xx" : trend ? "REST 每小时请求趋势" : "耗时分布（各区间分别计数）";
-    const svg = svgNode("svg", {viewBox:`0 0 ${width} ${height}`, role:"img", "aria-label":chartTitle});
-    svg.append(svgNode("title", {}, chartTitle));
-    [0, .5, 1].forEach((ratio) => {
-      const y = top + plot * (1 - ratio);
-      svg.append(svgNode("line", {x1:left,y1:y,x2:width-10,y2:y,class:"gridline"}));
-      svg.append(svgNode("text", {x:left-8,y:y+4,"text-anchor":"end"}, number(Math.round(max * ratio))));
+    const label = id === "history-chart" ? "事件循环平均延迟（毫秒）"
+      : id === "error-trend" ? "每小时拒绝与错误：429、其他 4xx、5xx"
+      : trend ? "REST 每小时请求趋势" : "耗时分布（各区间分别计数）";
+    const breakdown = items.some(item => item.stacks) ? ["rejected","client-error","server-error"]
+      : items.some(item => item.endpoints) ? ["search","related","artists","health"] : [];
+    const breakdownLabels = {rejected:"429","client-error":"其他 4xx","server-error":"5xx"};
+    const series = breakdown.length ? breakdown.map(key => ({
+      type:"bar", stack:"requests", name:breakdownLabels[key] || key,
+      itemStyle:{color:chartColor("chart-" + key)},
+      data:items.map(item => item.count == null ? null : (item.stacks || item.endpoints)?.[key] || 0),
+    })) : [{
+      type:"bar", name:label, itemStyle:{color:chartColor(trend ? "teal" : "blue")},
+      data:items.map(item => item.count),
+    }];
+    plot(root, label, trend ? 210 : 125, {
+      grid:{left:55,right:14,top:18,bottom:27},
+      xAxis:{type:"category", data:items.map(item => item.label),
+        axisLabel:{...axisLabels(), formatter:(_value, index) => items[index].short || items[index].label}},
+      yAxis:{...valueAxis(), minInterval:id === "history-chart" ? undefined : 1},
+      series,
+      tooltip:{trigger:"axis", renderMode:"richText", confine:true, formatter:(params) => {
+        const item = items[params[0]?.dataIndex];
+        if (!item || item.count == null) return "";
+        if (item.tooltip) return item.tooltip;
+        return [item.label, ...params.map(p => p.seriesName + ": " + number(p.value) + " 次")].join("\n");
+      }},
     });
-    items.forEach((item,i) => {
-      const x = left + i * step, barHeight = plot * (item.count || 0) / max;
-      if (item.count != null) {
-        if (trend && (item.endpoints || item.stacks)) {
-          let used = 0;
-          const keys = item.stacks ? ["rejected","client-error","server-error"] : ["search","related","artists","health"];
-          for (const endpoint of keys) {
-            const count = (item.stacks || item.endpoints)[endpoint] || 0, h = plot * count / max;
-            const rect = svgNode("rect", {x:x+1,y:top+plot-used-h,width:Math.max(.5,step-1),height:h,class:`endpoint-${endpoint}`});
-            rect.append(svgNode("title", {}, `${item.label} · ${{rejected:"429", "client-error":"其他 4xx", "server-error":"5xx"}[endpoint] || endpoint}: ${number(count)} 次`));svg.append(rect);used+=h;
-          }
-        } else {
-          const rect = svgNode("rect", {x:x+1,y:top+plot-barHeight,width:Math.max(.5,step-2),height:barHeight,rx:1,class:trend?"trend-bar":"latency-bar"});
-          rect.append(svgNode("title", {}, item.tooltip || `${item.label}: ${number(item.count)} 次`)); svg.append(rect);
-        }
-      } else svg.append(svgNode("line", {x1:x+step/2,y1:top+plot-3,x2:x+step/2,y2:top+plot,class:"missing"}));
-      const labelCount = width < 450 ? 3 : trend ? 5 : 6;
-      if (i % Math.max(1,Math.ceil(items.length / labelCount)) === 0) svg.append(svgNode("text", {x:x+2,y:height-8}, item.short || item.label));
-    });
-    root.append(svg);
   }
-  // Each series owns its scale when units differ; null observations break paths.
+
   function lines(id, points, series, separate = false) {
-    const root=$(id);root.replaceChildren();
-    const valid=v=>typeof v==="number" && Number.isFinite(v);
-    if(!points.length || !series.some(s=>points.some(p=>valid(s.value(p))))){
-      const p=document.createElement("p");p.className="chart-empty";p.textContent="当前范围没有可用采样";root.append(p);return;
+    const root = $(id);
+    const valid = value => typeof value === "number" && Number.isFinite(value);
+    const times = points.map(point => new Date(point.at).getTime());
+    const datasets = series.map(s => points.map((point, i) => {
+      const value = s.value(point);
+      return [times[i], valid(value) ? value : null];
+    }));
+    if (!datasets.some(data => data.some(([, value]) => value != null))) {
+      emptyChart(root, "当前范围没有可用采样");
+      return;
     }
-    const width=Math.max(280,root.clientWidth || 480),height=220,left=48,right=separate?52:12,top=20,bottom=36;
-    const plotWidth=width-left-right,plotHeight=height-top-bottom;
-    const maxima=series.map(s=>Math.max(1,...points.map(p=>valid(s.value(p))?s.value(p):0)));
-    if(!separate)maxima.fill(Math.max(...maxima));
-    const times=points.map(p=>new Date(p.at).getTime()),first=times[0],span=times[times.length-1]-first;
-    const x=i=>left+(span?(times[i]-first)/span:.5)*plotWidth;
-    const legend=document.createElement("div");legend.className="chart-legend";
-    series.forEach((s,i)=>{const label=document.createElement("span");label.className=`series-label series-${i}`;label.textContent=`${s.label}${separate?(i?" · 右轴":" · 左轴"):""}`;legend.append(label);});
-    const svg=svgNode("svg",{viewBox:`0 0 ${width} ${height}`,role:"img","aria-label":series.map(s=>s.label).join(" / ")+"，按北京时间显示"});
-    svg.append(svgNode("title",{},series.map(s=>s.label).join(" / ")));
-    [0,.5,1].forEach(r=>{
-      const y=top+plotHeight*(1-r);svg.append(svgNode("line",{x1:left,y1:y,x2:width-right,y2:y,class:"gridline"}));
-      [0,...(separate?[1]:[])].forEach(i=>svg.append(svgNode("text",{x:i?width-right+6:left-6,y:y+4,"text-anchor":i?"start":"end"},new Intl.NumberFormat("zh-CN",{notation:"compact",maximumFractionDigits:1}).format(maxima[i]*r))));
+    const label = series.map(s => s.label).join(" / ") + "，按北京时间显示";
+    const compact = new Intl.NumberFormat("zh-CN", {notation:"compact", maximumFractionDigits:1});
+    plot(root, label, 248, {
+      color:[chartColor("blue"), chartColor("teal")],
+      legend:{top:2,textStyle:{color:chartColor("muted")}},
+      grid:{left:60,right:separate ? 54 : 25,top:46,bottom:32},
+      xAxis:{type:"time", axisLabel:{...axisLabels(), formatter:date}},
+      yAxis:(separate ? series : series.slice(0, 1)).map((_, i) => ({
+        ...valueAxis(), position:i === 0 ? "left" : "right",
+        axisLabel:{...axisLabels(), formatter:value => compact.format(value)},
+        splitLine:{show:i === 0,lineStyle:{color:chartColor("line")}},
+      })),
+      series:series.map((s, i) => ({
+        type:"line", name:s.label + (separate ? (i ? " · 右轴" : " · 左轴") : ""),
+        yAxisIndex:separate ? i : 0, data:datasets[i], connectNulls:false, symbolSize:5,
+      })),
+      tooltip:{trigger:"axis", renderMode:"richText", confine:true, formatter:(params) => {
+        if (!params.length) return "";
+        const values = params.map(p => {
+          const value = p.value[1];
+          const format = series[p.seriesIndex].format || number;
+          return p.seriesName + ": " + (value == null ? "—" : format(value));
+        });
+        return [date(params[0].value[0]), ...values].join("\n");
+      }},
     });
-    series.forEach((s,j)=>{
-      let path="",connected=false;
-      points.forEach((p,i)=>{
-        const value=s.value(p);
-        if(!valid(value)){connected=false;return;}
-        const px=x(i),py=top+plotHeight*(1-value/maxima[j]);
-        path+=`${connected?"L":"M"}${px},${py} `;connected=true;
-        const dot=svgNode("circle",{cx:px,cy:py,r:2.5,class:`series-${j}`});
-        dot.append(svgNode("title",{},`${date(p.at)} · ${s.label}: ${s.format?s.format(value):number(value)}`));svg.append(dot);
-      });
-      svg.append(svgNode("path",{d:path,class:`series-line series-${j}`}));
-    });
-    const stride=Math.max(1,Math.ceil(points.length/(width<450?2:4)));
-    points.forEach((p,i)=>{if(i%stride===0)svg.append(svgNode("text",{x:x(i),y:height-10,"text-anchor":i===0?"start":"middle"},date(p.at)));});
-    root.append(legend,svg);
   }
-  const timingGroups = [
-    ["≤250ms",[0,1]],["250ms–1s",[2,3]],["1–5s",[4,5]],
-    ["5–30s",[6,7]],["30–120s",[8,9]],[">120s",[10]]
-  ];
   function distributions(id, entries, status = false) {
-    const root=$(id);root.replaceChildren();
+    const root=$(id);
+    disposeCharts(root);
+    root.replaceChildren();
+    const timingGroups = snapshot.latency_bucket_groups || [];
     const labels=status?["2xx","3xx","4xx","5xx","unknown"]:timingGroups.map(g=>g[0]);
     const legend=document.createElement("div");legend.className="distribution-legend";
     labels.forEach((label,i)=>{const span=document.createElement("span");span.className=`bucket-label ${status?"status":"bucket"}-${i}`;span.textContent=label;legend.append(span);});root.append(legend);
@@ -168,19 +204,28 @@
       const row=document.createElement("div");row.className="distribution-row";
       const heading=document.createElement("div"),name=document.createElement("strong"),note=document.createElement("span");
       name.textContent=label;note.textContent=status?`${number(metric.count)} 次`:`均值 ${duration(metric.average_ms)} · P95 ${p95(metric)} · ${number(metric.count)} 样本`;
-      heading.append(name,note);row.append(heading);
+      heading.append(name,note);row.append(heading);root.append(row);
       if(!metric.count || (!status && !metric.distribution_available)){
         const p=document.createElement("p");p.className="footnote";p.textContent=metric.count?"分桶不完整，暂不展示占比":"暂无样本";row.append(p);
       }else{
         const values=status?labels.map(key=>metric.statuses[key] || 0):timingGroups.map(([,indices])=>indices.reduce((sum,i)=>sum+(metric.buckets[i]?.count || 0),0));
-        const width=Math.max(280,root.clientWidth || 480),svg=svgNode("svg",{viewBox:`0 0 ${width} 28`,role:"img","aria-label":`${label} · ${values.map((v,i)=>`${labels[i]} ${number(v)} 次`).join("，")}`});
-        let offset=0;
-        values.forEach((value,i)=>{
-          const size=width*value/(status?maxCount:metric.count);
-          const rect=svgNode("rect",{x:offset,y:2,width:size,height:24,class:`${status?"status":"bucket"}-${i}`});
-          rect.append(svgNode("title",{},`${label} · ${labels[i]}: ${number(value)} 次（${(100*value/metric.count).toFixed(1)}%）`));svg.append(rect);offset+=size;
-        });row.append(svg);
-      }root.append(row);
+        const panel = document.createElement("div");
+        panel.className = "distribution-plot";
+        row.append(panel);
+        const aria = label + " · " + values.map((value, i) => labels[i] + " " + number(value) + " 次").join("，");
+        plot(panel, aria, 28, {
+          grid:{left:0,right:0,top:2,bottom:2},
+          xAxis:{type:"value", show:false, min:0, max:status ? maxCount : metric.count},
+          yAxis:{type:"category", show:false, data:[label]},
+          series:values.map((value, i) => ({
+            type:"bar", stack:"distribution", barWidth:24, name:labels[i], data:[value],
+            itemStyle:{color:getComputedStyle(legend.children[i]).getPropertyValue("--series-color").trim()},
+          })),
+          tooltip:{trigger:"item", renderMode:"richText", confine:true, formatter:p =>
+            label + " · " + p.seriesName + ": " + number(p.value) + " 次（"
+            + (100 * p.value / metric.count).toFixed(1) + "%）"},
+        });
+      }
     });
   }
   function weighted(windows, getSamples) {
@@ -260,13 +305,13 @@
     const h=snapshot.ui_performance;
     $("history-state").textContent=h.stale?"采样已过期":`${h.window_count} 个性能窗口`;
     $("history-stats").replaceChildren();
-    $("history-chart").replaceChildren();
     $("history-note").textContent="显示当前进程最近的性能采样窗口，重启后重新积累。窗口均值按各自样本计算；渲染与 GC 汇总按样本数加权，最大值取窗口最大值。浏览器往返包含网络与浏览器响应；探测失败为每窗口次数。缺失采样留空，不补零。";
     const windows=h.windows || [];
     options("performance-window",["latest",...windows.slice().reverse().map(item=>item.recorded_at)],null,value=>value==="latest"?"最新窗口":date(value));
     renderPerformanceDetails();
     renderPerformanceVisuals();
     if(!h.latest){
+      emptyChart($("history-chart"), "当前范围没有可用采样");
       $("history-insight").textContent="当前进程尚无 UI 性能采样，产生采样后自动显示。累计统计及 REST 观测仍可使用。";
       return;
     }
@@ -354,7 +399,10 @@
     $("mcp-detail").textContent = `标签搜索 ${number(c.mcp_search_tags)} · 相关标签 ${number(c.mcp_get_related_tags)}`;
     $("ui-avg").textContent = duration(data.ui_latency.average_ms);
     $("ui-p95").textContent = p95(data.ui_latency);
-    $("latency-note").textContent = `${number(data.ui_latency.count)} 个延迟样本。${data.ui_latency.distribution_available ? "分桶分别计数，P95 为区间估算；超过末档时显示 > 120 s。" : "当前数据未提供完整分桶，不能还原分布或估算 P95。"}`;
+    const bucketNote = data.ui_latency.distribution_available
+      ? `P95 为区间估算，超过末档时显示 ${data.ui_latency.buckets.at(-1).label}。`
+      : "分桶不完整，无法估算 P95。";
+    $("latency-note").textContent = `${number(data.ui_latency.count)} 个延迟样本。${bucketNote}`;
     chart("latency-chart", data.ui_latency.distribution_available?data.ui_latency.buckets:[]);
     $("feedback-summary").textContent=`当前保留 ${number(data.feedback_count)} 条反馈记录（受保留上限影响），累计反馈事件见下表。`;
     table("counter-details",Object.entries(c).sort((a,b)=>a[0].localeCompare(b[0])).map(([key,count])=>[eventLabels[key] || key,key,number(count)]),3);
@@ -420,7 +468,5 @@
   window.addEventListener("pageshow", (event) => {if(event.persisted) refresh();});
   document.addEventListener("visibilitychange", () => {if(!document.hidden) refresh();});
   setInterval(refresh, 30000);
-  let resizeTimer;
-  window.addEventListener("resize", () => {clearTimeout(resizeTimer);resizeTimer=setTimeout(() => {if(snapshot && !keysPage) {chart("latency-chart",snapshot.ui_latency.distribution_available?snapshot.ui_latency.buckets:[]);renderVisuals();renderTiming();renderHistory();renderRest();}},100);});
   refresh();
 })();

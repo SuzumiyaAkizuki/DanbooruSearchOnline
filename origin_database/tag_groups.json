@@ -32,6 +32,9 @@
     "umafication": [
       "tag_group:artistic_license"
     ],
+    "mahouification": [
+      "tag_group:artistic_license"
+    ],
     "mechanization": [
       "tag_group:artistic_license",
       "tag_group:technology"
@@ -116,10 +119,6 @@
     "no_earrings": [
       "tag_group:artistic_license"
     ],
-    "alternate_breast_size": [
-      "tag_group:artistic_license",
-      "tag_group:breasts_tags"
-    ],
     "alternate_breast_size_(larger)": [
       "tag_group:artistic_license",
       "tag_group:breasts_tags"
@@ -129,9 +128,14 @@
       "tag_group:breasts_tags"
     ],
     "alternate_ass_size_(larger)": [
-      "tag_group:artistic_license"
+      "tag_group:artistic_license",
+      "tag_group:ass"
     ],
-    "alternate_body_size": [
+    "alternate_ass_size_(smaller)": [
+      "tag_group:artistic_license",
+      "tag_group:ass"
+    ],
+    "alternate_penis_size_(larger)": [
       "tag_group:artistic_license"
     ],
     "alternate_wings": [
@@ -139,6 +143,15 @@
       "tag_group:wings"
     ],
     "alternate_skin_color": [
+      "tag_group:artistic_license"
+    ],
+    "darkened_skin": [
+      "tag_group:artistic_license"
+    ],
+    "lightened_skin": [
+      "tag_group:artistic_license"
+    ],
+    "humanized_skin_color": [
       "tag_group:artistic_license"
     ],
     "fatter_than_canon": [
@@ -230,7 +243,8 @@
       "tag_group:artistic_license"
     ],
     "alternate_color": [
-      "tag_group:artistic_license"
+      "tag_group:artistic_license",
+      "tag_group:colors"
     ],
     "alternate_element": [
       "tag_group:artistic_license"
@@ -272,7 +286,7 @@
     "genderswap_(ftm)": [
       "tag_group:artistic_license"
     ],
-    "if_they_mated": [
+    "fanchild": [
       "tag_group:artistic_license"
     ],
     "alternate_universe": [
@@ -280,6 +294,12 @@
     ],
     "anachronism": [
       "tag_group:artistic_license"
+    ],
+    "bird's_eye_view": [
+      "tag_group:image_composition"
+    ],
+    "close-up": [
+      "tag_group:image_composition"
     ],
     "dutch_angle": [
       "tag_group:image_composition"
@@ -295,6 +315,10 @@
     ],
     "from_side": [
       "tag_group:image_composition"
+    ],
+    "profile": [
+      "tag_group:image_composition",
+      "tag_group:face_tags"
     ],
     "high_up": [
       "tag_group:image_composition"
@@ -313,49 +337,223 @@
       "tag_group:image_composition",
       "tag_group:posture"
     ],
-    "atmospheric_perspective": [
+    "wide_shot": [
       "tag_group:image_composition"
     ],
-    "fisheye": [
+    "very_wide_shot": [
       "tag_group:image_composition"
     ],
-    "panorama": [
+    "absurdly_wide_shot": [
+      "tag_group:image_composition"
+    ],
+    "worm's_eye_view": [
       "tag_group:image_composition"
     ],
     "perspective": [
       "tag_group:image_composition",
       "tag_group:feet"
     ],
+    "atmospheric_perspective": [
+      "tag_group:image_composition"
+    ],
+    "depth_of_field": [
+      "tag_group:image_composition"
+    ],
+    "fisheye": [
+      "tag_group:image_composition"
+    ],
+    "forced_perspective": [
+      "tag_group:image_composition"
+    ],
+    "foreshortening": [
+      "tag_group:image_composition",
+      "tag_group:verbs_and_gerunds"
+    ],
+    "isometric": [
+      "tag_group:image_composition"
+    ],
+    "panorama": [
+      "tag_group:image_composition"
+    ],
+    "360_panorama": [
+      "tag_group:image_composition"
+    ],
     "vanishing_point": [
       "tag_group:image_composition"
     ],
-    "variations": [
+    "split_depth": [
+      "tag_group:image_composition"
+    ],
+    "above_clouds": [
+      "tag_group:image_composition"
+    ],
+    "cut-away": [
+      "tag_group:image_composition"
+    ],
+    "diorama": [
+      "tag_group:image_composition"
+    ],
+    "faux_figurine": [
+      "tag_group:image_composition"
+    ],
+    "floorplan": [
+      "tag_group:image_composition"
+    ],
+    "dollhouse_view": [
+      "tag_group:image_composition"
+    ],
+    "layout_plan": [
+      "tag_group:image_composition"
+    ],
+    "from_inside": [
+      "tag_group:image_composition"
+    ],
+    "from_outside": [
+      "tag_group:image_composition"
+    ],
+    "grand_scale": [
+      "tag_group:image_composition",
+      "tag_group:theme"
+    ],
+    "pov": [
+      "tag_group:image_composition",
+      "tag_group:character_count"
+    ],
+    "projected_inset": [
+      "tag_group:image_composition",
+      "tag_group:backgrounds"
+    ],
+    "partially_underwater_shot": [
+      "tag_group:image_composition"
+    ],
+    "underwater_shot": [
+      "tag_group:image_composition"
+    ],
+    "tachi-e": [
+      "tag_group:image_composition"
+    ],
+    "head_only": [
+      "tag_group:image_composition"
+    ],
+    "portrait": [
+      "tag_group:image_composition",
+      "tag_group:face_tags"
+    ],
+    "upper_body": [
+      "tag_group:image_composition"
+    ],
+    "cowboy_shot": [
+      "tag_group:image_composition"
+    ],
+    "feet_out_of_frame": [
+      "tag_group:image_composition"
+    ],
+    "full_body": [
+      "tag_group:image_composition"
+    ],
+    "lower_body": [
+      "tag_group:image_composition"
+    ],
+    "split_crop": [
+      "tag_group:image_composition"
+    ],
+    "out_of_frame": [
+      "tag_group:image_composition",
+      "tag_group:character_count"
+    ],
+    "out-of-frame_censoring": [
+      "tag_group:image_composition",
+      "tag_group:censorship"
+    ],
+    "mouth_out_of_frame": [
+      "tag_group:image_composition"
+    ],
+    "eyes_out_of_frame": [
+      "tag_group:image_composition"
+    ],
+    "head_out_of_frame": [
+      "tag_group:image_composition"
+    ],
+    "arm_out_of_frame": [
+      "tag_group:image_composition"
+    ],
+    "foot_out_of_frame": [
+      "tag_group:image_composition"
+    ],
+    "knees_out_of_frame": [
+      "tag_group:image_composition"
+    ],
+    "cropped_head": [
+      "tag_group:image_composition"
+    ],
+    "cropped_shoulders": [
+      "tag_group:image_composition"
+    ],
+    "cropped_arms": [
+      "tag_group:image_composition"
+    ],
+    "cropped_torso": [
+      "tag_group:image_composition"
+    ],
+    "cropped_legs": [
       "tag_group:image_composition"
     ],
     "afterimage": [
       "tag_group:image_composition"
     ],
-    "border": [
+    "circle_formation": [
       "tag_group:image_composition",
-      "tag_group:backgrounds"
+      "tag_group:posture"
     ],
-    "fading_border": [
+    "cut-in": [
       "tag_group:image_composition"
     ],
-    "inset_border": [
+    "collage": [
       "tag_group:image_composition"
     ],
-    "ornate_border": [
+    "group_profile": [
       "tag_group:image_composition"
     ],
-    "outside_border": [
+    "lineup": [
       "tag_group:image_composition"
     ],
-    "rounded_corners": [
+    "column_lineup": [
       "tag_group:image_composition"
     ],
-    "viewfinder": [
+    "column_lineup_background": [
       "tag_group:image_composition"
+    ],
+    "grid_lineup": [
+      "tag_group:image_composition"
+    ],
+    "mosaic_art": [
+      "tag_group:image_composition"
+    ],
+    "opposing_sides": [
+      "tag_group:image_composition"
+    ],
+    "symmetry": [
+      "tag_group:image_composition"
+    ],
+    "complete_symmetry": [
+      "tag_group:image_composition"
+    ],
+    "rotational_symmetry": [
+      "tag_group:image_composition"
+    ],
+    "polar_opposites": [
+      "tag_group:image_composition"
+    ],
+    "triptych_(art)": [
+      "tag_group:image_composition"
+    ],
+    "variations": [
+      "tag_group:image_composition"
+    ],
+    "zoom_layer": [
+      "tag_group:image_composition",
+      "tag_group:backgrounds",
+      "tag_group:character_count"
     ],
     "chart": [
       "tag_group:image_composition"
@@ -386,26 +584,44 @@
     "stats": [
       "tag_group:image_composition"
     ],
-    "collage": [
+    "omake": [
       "tag_group:image_composition"
     ],
-    "column_lineup": [
+    "fake_scrollbar": [
+      "tag_group:image_composition",
+      "tag_group:censorship"
+    ],
+    "social_media_composition": [
       "tag_group:image_composition"
     ],
-    "diorama": [
+    "border": [
+      "tag_group:image_composition",
+      "tag_group:backgrounds"
+    ],
+    "fading_border": [
       "tag_group:image_composition"
     ],
-    "faux_figurine": [
+    "inset_border": [
       "tag_group:image_composition"
     ],
-    "from_outside": [
+    "ornate_border": [
       "tag_group:image_composition"
     ],
-    "glitch": [
+    "partial_border": [
       "tag_group:image_composition"
     ],
-    "isometric": [
+    "outside_border": [
       "tag_group:image_composition"
+    ],
+    "rounded_corners": [
+      "tag_group:image_composition"
+    ],
+    "viewfinder": [
+      "tag_group:image_composition"
+    ],
+    "drop_shadow": [
+      "tag_group:image_composition",
+      "tag_group:visual_aesthetic"
     ],
     "letterboxed": [
       "tag_group:image_composition"
@@ -413,66 +629,17 @@
     "pillarboxed": [
       "tag_group:image_composition"
     ],
-    "lineup": [
-      "tag_group:image_composition"
-    ],
-    "mosaic_art": [
-      "tag_group:image_composition"
-    ],
-    "photomosaic": [
+    "picture_frame": [
       "tag_group:image_composition"
     ],
     "negative_space": [
       "tag_group:image_composition"
     ],
-    "omake": [
-      "tag_group:image_composition"
-    ],
-    "out_of_frame": [
-      "tag_group:image_composition",
-      "tag_group:character_count"
-    ],
-    "fake_scrollbar": [
-      "tag_group:image_composition",
-      "tag_group:censorship"
-    ],
-    "out-of-frame_censoring": [
-      "tag_group:image_composition",
-      "tag_group:censorship"
-    ],
-    "partially_underwater_shot": [
-      "tag_group:image_composition"
-    ],
-    "pov": [
-      "tag_group:image_composition",
-      "tag_group:character_count"
-    ],
-    "social_media_composition": [
-      "tag_group:image_composition"
-    ],
-    "symmetry": [
-      "tag_group:image_composition"
-    ],
-    "polar_opposites": [
-      "tag_group:image_composition"
-    ],
-    "rotational_symmetry": [
-      "tag_group:image_composition"
-    ],
-    "tachi-e": [
+    "outline": [
       "tag_group:image_composition"
     ],
     "trim_marks": [
       "tag_group:image_composition"
-    ],
-    "zoom_layer": [
-      "tag_group:image_composition",
-      "tag_group:backgrounds",
-      "tag_group:character_count"
-    ],
-    "projected_inset": [
-      "tag_group:image_composition",
-      "tag_group:backgrounds"
     ],
     "3d": [
       "tag_group:image_composition",
@@ -679,9 +846,10 @@
       "tag_group:colors"
     ],
     "no_lineart": [
-      "tag_group:image_composition"
+      "tag_group:image_composition",
+      "tag_group:colors"
     ],
-    "outline": [
+    "photomosaic": [
       "tag_group:image_composition"
     ],
     "oekaki": [
@@ -772,9 +940,6 @@
     "transparent_background": [
       "tag_group:image_composition",
       "tag_group:backgrounds"
-    ],
-    "triptych_(art)": [
-      "tag_group:image_composition"
     ],
     "thumbnail_collage": [
       "tag_group:image_composition"
@@ -962,77 +1127,6 @@
       "tag_group:image_composition",
       "tag_group:focus_tags"
     ],
-    "portrait": [
-      "tag_group:image_composition",
-      "tag_group:face_tags"
-    ],
-    "upper_body": [
-      "tag_group:image_composition"
-    ],
-    "cowboy_shot": [
-      "tag_group:image_composition"
-    ],
-    "feet_out_of_frame": [
-      "tag_group:image_composition"
-    ],
-    "full_body": [
-      "tag_group:image_composition"
-    ],
-    "wide_shot": [
-      "tag_group:image_composition"
-    ],
-    "very_wide_shot": [
-      "tag_group:image_composition"
-    ],
-    "lower_body": [
-      "tag_group:image_composition"
-    ],
-    "head_out_of_frame": [
-      "tag_group:image_composition"
-    ],
-    "eyes_out_of_frame": [
-      "tag_group:image_composition"
-    ],
-    "arm_out_of_frame": [
-      "tag_group:image_composition"
-    ],
-    "foot_out_of_frame": [
-      "tag_group:image_composition"
-    ],
-    "knees_out_of_frame": [
-      "tag_group:image_composition"
-    ],
-    "close-up": [
-      "tag_group:image_composition"
-    ],
-    "cropped_legs": [
-      "tag_group:image_composition"
-    ],
-    "cropped_torso": [
-      "tag_group:image_composition"
-    ],
-    "cropped_arms": [
-      "tag_group:image_composition"
-    ],
-    "cropped_shoulders": [
-      "tag_group:image_composition"
-    ],
-    "cropped_head": [
-      "tag_group:image_composition"
-    ],
-    "cut-in": [
-      "tag_group:image_composition"
-    ],
-    "profile": [
-      "tag_group:image_composition",
-      "tag_group:face_tags"
-    ],
-    "group_profile": [
-      "tag_group:image_composition"
-    ],
-    "split_crop": [
-      "tag_group:image_composition"
-    ],
     "abstract": [
       "tag_group:image_composition",
       "tag_group:visual_aesthetic"
@@ -1067,7 +1161,8 @@
       "tag_group:visual_aesthetic"
     ],
     "minimalism": [
-      "tag_group:image_composition"
+      "tag_group:image_composition",
+      "tag_group:visual_aesthetic"
     ],
     "nihonga": [
       "tag_group:image_composition",
@@ -1119,7 +1214,8 @@
       "tag_group:lighting"
     ],
     "bokeh": [
-      "tag_group:image_composition"
+      "tag_group:image_composition",
+      "tag_group:visual_aesthetic"
     ],
     "caustics": [
       "tag_group:image_composition",
@@ -1140,9 +1236,6 @@
     "diffraction_spikes": [
       "tag_group:image_composition"
     ],
-    "depth_of_field": [
-      "tag_group:image_composition"
-    ],
     "distortion": [
       "tag_group:image_composition"
     ],
@@ -1153,24 +1246,21 @@
       "tag_group:image_composition",
       "tag_group:colors"
     ],
-    "drop_shadow": [
-      "tag_group:image_composition"
-    ],
     "emphasis_lines": [
       "tag_group:image_composition"
     ],
     "film_grain": [
       "tag_group:image_composition"
     ],
-    "foreshortening": [
-      "tag_group:image_composition",
-      "tag_group:verbs_and_gerunds"
+    "glitch": [
+      "tag_group:image_composition"
     ],
     "gradient": [
       "tag_group:image_composition"
     ],
     "halftone": [
-      "tag_group:image_composition"
+      "tag_group:image_composition",
+      "tag_group:visual_aesthetic"
     ],
     "ben-day_dots": [
       "tag_group:image_composition"
@@ -1296,6 +1386,7 @@
     ],
     "egasumi": [
       "tag_group:image_composition",
+      "tag_group:visual_aesthetic",
       "tag_group:patterns"
     ],
     "genjiguruma": [
@@ -1355,6 +1446,7 @@
     "seigaiha": [
       "tag_group:image_composition",
       "tag_group:prints",
+      "tag_group:visual_aesthetic",
       "tag_group:patterns"
     ],
     "shima_(pattern)": [
@@ -1363,6 +1455,7 @@
     ],
     "shippou_(pattern)": [
       "tag_group:image_composition",
+      "tag_group:visual_aesthetic",
       "tag_group:patterns"
     ],
     "uchiwa_(medium)": [
@@ -1464,10 +1557,12 @@
     ],
     "meandros": [
       "tag_group:image_composition",
+      "tag_group:visual_aesthetic",
       "tag_group:patterns"
     ],
     "paisley": [
       "tag_group:image_composition",
+      "tag_group:visual_aesthetic",
       "tag_group:patterns"
     ],
     "plaid": [
@@ -1490,6 +1585,7 @@
     ],
     "xiangyun": [
       "tag_group:image_composition",
+      "tag_group:visual_aesthetic",
       "tag_group:patterns"
     ],
     "adversarial_noise": [
@@ -1893,6 +1989,13 @@
       "tag_group:backgrounds",
       "tag_group:food_tags"
     ],
+    "circuit_board_background": [
+      "tag_group:backgrounds"
+    ],
+    "circuit_board": [
+      "tag_group:backgrounds",
+      "tag_group:technology"
+    ],
     "cloud_background": [
       "tag_group:backgrounds"
     ],
@@ -2184,7 +2287,7 @@
     "water_censor": [
       "tag_group:censorship"
     ],
-    "wing_censor": [
+    "convenient_wing": [
       "tag_group:censorship",
       "tag_group:wings"
     ],
@@ -2566,6 +2669,9 @@
     "neon_palette": [
       "tag_group:colors"
     ],
+    "neapolitan_palette": [
+      "tag_group:colors"
+    ],
     "cool_colors": [
       "tag_group:colors"
     ],
@@ -2605,19 +2711,34 @@
     "watercolor_effect": [
       "tag_group:colors"
     ],
-    "saturated_background": [
+    "color_coordination": [
+      "tag_group:colors"
+    ],
+    "color-coded": [
+      "tag_group:colors"
+    ],
+    "color_connection": [
+      "tag_group:colors"
+    ],
+    "color-adjusted_cosplay": [
+      "tag_group:colors"
+    ],
+    "color_switch": [
+      "tag_group:colors"
+    ],
+    "rainbow_order": [
       "tag_group:colors"
     ],
     "reverse_palettes": [
+      "tag_group:colors"
+    ],
+    "saturated_background": [
       "tag_group:colors"
     ],
     "split_theme": [
       "tag_group:colors"
     ],
     "gradient_theme": [
-      "tag_group:colors"
-    ],
-    "neapolitan_palette": [
       "tag_group:colors"
     ],
     "rainbow_theme": [
@@ -2630,6 +2751,9 @@
     "multiple_theme_colors": [
       "tag_group:colors"
     ],
+    "transparent": [
+      "tag_group:colors"
+    ],
     "color_guide": [
       "tag_group:colors"
     ],
@@ -2637,23 +2761,15 @@
       "tag_group:colors",
       "tag_group:face_tags"
     ],
-    "color_connection": [
-      "tag_group:colors"
-    ],
-    "color_coordination": [
-      "tag_group:colors"
-    ],
-    "color-coded": [
-      "tag_group:colors"
-    ],
-    "color_switch": [
-      "tag_group:colors"
-    ],
-    "rainbow_order": [
-      "tag_group:colors"
-    ],
     "iridescent": [
       "tag_group:colors"
+    ],
+    "coloring_page": [
+      "tag_group:colors"
+    ],
+    "colorized": [
+      "tag_group:colors",
+      "tag_group:metatags"
     ],
     "the_fallen_angel_(painting)": [
       "tag_group:fine_art_parody"
@@ -2694,6 +2810,12 @@
     "nighthawks": [
       "tag_group:fine_art_parody"
     ],
+    "automat_(edward_hopper)": [
+      "tag_group:fine_art_parody"
+    ],
+    "the_meeting_on_the_turret_stairs": [
+      "tag_group:fine_art_parody"
+    ],
     "romeo_and_juliet_(francis_dicksee)": [
       "tag_group:fine_art_parody"
     ],
@@ -2716,6 +2838,9 @@
       "tag_group:fine_art_parody"
     ],
     "the_sin_(heinrich_lossow)": [
+      "tag_group:fine_art_parody"
+    ],
+    "beauty_looking_back": [
       "tag_group:fine_art_parody"
     ],
     "kanagawa_oki_nami_ura": [
@@ -2812,6 +2937,9 @@
     "freedom_of_speech": [
       "tag_group:fine_art_parody"
     ],
+    "the_cyclops_(redon)": [
+      "tag_group:fine_art_parody"
+    ],
     "still_life_with_apples_and_oranges": [
       "tag_group:fine_art_parody"
     ],
@@ -2840,6 +2968,9 @@
       "tag_group:fine_art_parody"
     ],
     "the_empire_of_light_(magritte)": [
+      "tag_group:fine_art_parody"
+    ],
+    "le_blanc-seing": [
       "tag_group:fine_art_parody"
     ],
     "l'amour_de_pierrot": [
@@ -3388,6 +3519,15 @@
     "memphis_design": [
       "tag_group:visual_aesthetic"
     ],
+    "populuxe": [
+      "tag_group:visual_aesthetic"
+    ],
+    "psychedelic": [
+      "tag_group:visual_aesthetic"
+    ],
+    "rave_flyer_(style)": [
+      "tag_group:visual_aesthetic"
+    ],
     "retrofuturism": [
       "tag_group:visual_aesthetic"
     ],
@@ -3414,6 +3554,9 @@
     "tenshi_kaiwai": [
       "tag_group:visual_aesthetic",
       "tag_group:fashion_style"
+    ],
+    "tropical": [
+      "tag_group:visual_aesthetic"
     ],
     "uchuu_kei": [
       "tag_group:visual_aesthetic",
@@ -3488,14 +3631,29 @@
     "low_poly": [
       "tag_group:visual_aesthetic"
     ],
-    "rubber_hose_(style)": [
+    "pop_art": [
+      "tag_group:visual_aesthetic"
+    ],
+    "toon_(style)": [
+      "tag_group:visual_aesthetic"
+    ],
+    "western_comics_(style)": [
       "tag_group:visual_aesthetic"
     ],
     "architecture": [
       "tag_group:visual_aesthetic",
       "tag_group:locations"
     ],
+    "doily": [
+      "tag_group:visual_aesthetic"
+    ],
     "flourish_(design)": [
+      "tag_group:visual_aesthetic"
+    ],
+    "halftone_shape": [
+      "tag_group:visual_aesthetic"
+    ],
+    "sunburst": [
       "tag_group:visual_aesthetic"
     ],
     "tattoo": [
@@ -3503,6 +3661,9 @@
     ],
     "vector_circles": [
       "tag_group:visual_aesthetic"
+    ],
+    "bishamon_kikkou": [
+      "tag_group:patterns"
     ],
     "shou_(symbol)": [
       "tag_group:patterns",
@@ -4552,6 +4713,9 @@
     "rhyme": [
       "tag_group:text"
     ],
+    "yojijukugo": [
+      "tag_group:text"
+    ],
     "billboard": [
       "tag_group:text"
     ],
@@ -4715,7 +4879,7 @@
     "chinese_text": [
       "tag_group:text"
     ],
-    "bopomofo_text": [
+    "bopomofo": [
       "tag_group:text"
     ],
     "cantonese_text": [
@@ -4759,7 +4923,10 @@
     "romaji_text": [
       "tag_group:text"
     ],
-    "kunreishiki": [
+    "kunrei-shiki": [
+      "tag_group:text"
+    ],
+    "nihon-shiki": [
       "tag_group:text"
     ],
     "kiriji_text": [
@@ -6762,6 +6929,9 @@
     "clenched_teeth": [
       "tag_group:face_tags"
     ],
+    "furious": [
+      "tag_group:face_tags"
+    ],
     "glaring": [
       "tag_group:face_tags",
       "tag_group:verbs_and_gerunds"
@@ -6790,6 +6960,9 @@
     "closed_eyes": [
       "tag_group:face_tags",
       "tag_group:eyes_tags"
+    ],
+    "cocked_eyebrow": [
+      "tag_group:face_tags"
     ],
     "confident": [
       "tag_group:face_tags"
@@ -7728,7 +7901,7 @@
     "cat-shaped_pupils": [
       "tag_group:eyes_tags"
     ],
-    "clock_eyes": [
+    "clock-shaped_pupils": [
       "tag_group:eyes_tags"
     ],
     "clover-shaped_pupils": [
@@ -8053,6 +8226,9 @@
       "tag_group:eyes_tags",
       "tag_group:makeup"
     ],
+    "looking_ahead": [
+      "tag_group:eyes_tags"
+    ],
     "looking_afar": [
       "tag_group:eyes_tags",
       "tag_group:posture"
@@ -8303,7 +8479,7 @@
     "adjusting_hair": [
       "tag_group:hair"
     ],
-    "bunching_hair": [
+    "bunching_own_hair": [
       "tag_group:hair"
     ],
     "hair_flip": [
@@ -9224,6 +9400,9 @@
       "tag_group:hair_styles"
     ],
     "oseledets": [
+      "tag_group:hair_styles"
+    ],
+    "tonsure": [
       "tag_group:hair_styles"
     ],
     "luo_ji_(hairstyle)": [
@@ -11329,6 +11508,9 @@
     "battoujutsu_stance": [
       "tag_group:posture"
     ],
+    "forward_fold": [
+      "tag_group:posture"
+    ],
     "spread_eagle_position": [
       "tag_group:posture"
     ],
@@ -11573,9 +11755,6 @@
       "tag_group:posture"
     ],
     "tail_lock": [
-      "tag_group:posture"
-    ],
-    "circle_formation": [
       "tag_group:posture"
     ],
     "group_hug": [
@@ -14995,7 +15174,7 @@
     "mini_crown": [
       "tag_group:headwear"
     ],
-    "saishi": [
+    "hirabitai": [
       "tag_group:headwear"
     ],
     "aviator_cap": [
@@ -15667,7 +15846,7 @@
     "reverse_bunnysuit": [
       "tag_group:sexual_attire"
     ],
-    "anal_ball_wear": [
+    "anally_anchored_clothes": [
       "tag_group:sexual_attire"
     ],
     "nipple_ring_dress": [
@@ -16302,6 +16481,9 @@
     "idol_clothes": [
       "tag_group:fashion_style"
     ],
+    "minguo_feng": [
+      "tag_group:fashion_style"
+    ],
     "wishcore": [
       "tag_group:fashion_style"
     ],
@@ -16574,6 +16756,9 @@
     "norwegian_clothes": [
       "tag_group:fashion_style"
     ],
+    "portuguese_clothes": [
+      "tag_group:fashion_style"
+    ],
     "romanian_clothes": [
       "tag_group:fashion_style"
     ],
@@ -16611,9 +16796,6 @@
       "tag_group:fashion_style"
     ],
     "peruvian_clothes": [
-      "tag_group:fashion_style"
-    ],
-    "portuguese_clothes": [
       "tag_group:fashion_style"
     ],
     "fashion_style_request": [
@@ -17339,7 +17521,7 @@
     "nearly_naked_apron": [
       "tag_group:nudity"
     ],
-    "naked_bandage": [
+    "naked_bandages": [
       "tag_group:nudity"
     ],
     "naked_cape": [
@@ -18303,7 +18485,8 @@
       "tag_group:sex_acts"
     ],
     "exhibitionism": [
-      "tag_group:sex_acts"
+      "tag_group:sex_acts",
+      "tag_group:bdsm_and_torture"
     ],
     "public_indecency": [
       "tag_group:sex_acts",
@@ -18318,6 +18501,7 @@
     ],
     "public_vibrator": [
       "tag_group:sex_acts",
+      "tag_group:bdsm_and_torture",
       "tag_group:sex_objects"
     ],
     "stealth_bondage": [
@@ -18803,6 +18987,9 @@
     "standing_missionary": [
       "tag_group:sexual_positions"
     ],
+    "belly_riding": [
+      "tag_group:sexual_positions"
+    ],
     "bound_arms": [
       "tag_group:sexual_positions"
     ],
@@ -18871,13 +19058,17 @@
       "tag_group:sexual_positions"
     ],
     "shrimp_tie": [
-      "tag_group:sexual_positions"
+      "tag_group:sexual_positions",
+      "tag_group:bdsm_and_torture"
     ],
     "strappado": [
       "tag_group:sexual_positions"
     ],
     "cuffs-to-collar": [
       "tag_group:sexual_positions"
+    ],
+    "ageplay": [
+      "tag_group:bdsm_and_torture"
     ],
     "human_ashtray": [
       "tag_group:bdsm_and_torture"
@@ -18886,6 +19077,9 @@
       "tag_group:bdsm_and_torture"
     ],
     "orgasm_denial": [
+      "tag_group:bdsm_and_torture"
+    ],
+    "public_masturbation": [
       "tag_group:bdsm_and_torture"
     ],
     "sex_slave": [
@@ -19095,7 +19289,7 @@
       "tag_group:bdsm_and_torture",
       "tag_group:verbs_and_gerunds"
     ],
-    "elbowing": [
+    "hitting_with_elbow": [
       "tag_group:bdsm_and_torture",
       "tag_group:verbs_and_gerunds"
     ],
@@ -24742,6 +24936,12 @@
     "anthurium": [
       "tag_group:flowers"
     ],
+    "apricot_blossom": [
+      "tag_group:flowers"
+    ],
+    "apple_blossoms": [
+      "tag_group:flowers"
+    ],
     "arisaema_(flower)": [
       "tag_group:flowers"
     ],
@@ -24961,6 +25161,9 @@
     "hibiscus": [
       "tag_group:flowers"
     ],
+    "hibiscus_mutabilis": [
+      "tag_group:flowers"
+    ],
     "hollyhock": [
       "tag_group:flowers"
     ],
@@ -25064,6 +25267,9 @@
       "tag_group:flowers"
     ],
     "passion_flower": [
+      "tag_group:flowers"
+    ],
+    "paulownia": [
       "tag_group:flowers"
     ],
     "peach_blossom": [
@@ -25202,6 +25408,9 @@
       "tag_group:flowers"
     ],
     "water_lily_flower": [
+      "tag_group:flowers"
+    ],
+    "winter_jasmine": [
       "tag_group:flowers"
     ],
     "wisteria": [
@@ -28557,6 +28766,9 @@
       "tag_group:holidays_and_celebrations",
       "tag_group:fire"
     ],
+    "antithetical_couplet": [
+      "tag_group:holidays_and_celebrations"
+    ],
     "nian_(mythology)": [
       "tag_group:holidays_and_celebrations"
     ],
@@ -28622,6 +28834,13 @@
     "dragon_boat": [
       "tag_group:holidays_and_celebrations"
     ],
+    "dack_egg": [
+      "tag_group:holidays_and_celebrations"
+    ],
+    "artemisia_argyi": [
+      "tag_group:holidays_and_celebrations",
+      "tag_group:food_tags"
+    ],
     "tanzaku": [
       "tag_group:holidays_and_celebrations"
     ],
@@ -28686,7 +28905,7 @@
       "tag_group:holidays_and_celebrations",
       "tag_group:food_tags"
     ],
-    "trick_or_treat": [
+    "trick_or_treat_(phrase)": [
       "tag_group:holidays_and_celebrations",
       "tag_group:phrases"
     ],
@@ -29312,22 +29531,19 @@
     "floating_city": [
       "tag_group:locations"
     ],
-    "rural": [
-      "tag_group:locations"
-    ],
-    "suburb": [
+    "skyline": [
       "tag_group:locations"
     ],
     "slums": [
       "tag_group:locations"
     ],
-    "town": [
+    "suburb": [
       "tag_group:locations"
     ],
     "town_square": [
       "tag_group:locations"
     ],
-    "village": [
+    "urban": [
       "tag_group:locations"
     ],
     "dam": [
@@ -29441,16 +29657,25 @@
     "running_track": [
       "tag_group:locations"
     ],
+    "rural": [
+      "tag_group:locations"
+    ],
     "shooting_range": [
       "tag_group:locations"
     ],
     "soccer_field": [
       "tag_group:locations"
     ],
+    "town": [
+      "tag_group:locations"
+    ],
     "trench": [
       "tag_group:locations"
     ],
     "tunnel": [
+      "tag_group:locations"
+    ],
+    "village": [
       "tag_group:locations"
     ],
     "wharf": [
@@ -30125,6 +30350,9 @@
     "endou_aya": [
       "tag_group:people"
     ],
+    "eric_bauza": [
+      "tag_group:people"
+    ],
     "erica_lindbeck": [
       "tag_group:people"
     ],
@@ -30308,6 +30536,9 @@
     "iguchi_yuka": [
       "tag_group:people"
     ],
+    "ikeda_masako": [
+      "tag_group:people"
+    ],
     "ikezawa_haruna": [
       "tag_group:people"
     ],
@@ -30378,6 +30609,9 @@
       "tag_group:people"
     ],
     "jenya_davidyuk": [
+      "tag_group:people"
+    ],
+    "jock_blaney": [
       "tag_group:people"
     ],
     "joe_zieja": [
@@ -30977,6 +31211,9 @@
     "shintani_ryouko": [
       "tag_group:people"
     ],
+    "shioya_kouzou": [
+      "tag_group:people"
+    ],
     "shiraishi_minoru": [
       "tag_group:people"
     ],
@@ -31196,6 +31433,9 @@
     "yamazaki_takumi": [
       "tag_group:people"
     ],
+    "yamazaki_wakana": [
+      "tag_group:people"
+    ],
     "yanaga_kazuko": [
       "tag_group:people"
     ],
@@ -31289,6 +31529,9 @@
     "arthur_conan_doyle": [
       "tag_group:people"
     ],
+    "chiba_tetsuya_(mangaka)": [
+      "tag_group:people"
+    ],
     "christopher_nolan": [
       "tag_group:people"
     ],
@@ -31299,6 +31542,12 @@
       "tag_group:people"
     ],
     "du_fu": [
+      "tag_group:people"
+    ],
+    "eddie_murphy": [
+      "tag_group:people"
+    ],
+    "franz_kafka_(real_life)": [
       "tag_group:people"
     ],
     "fujiko_f_fujio_(character)": [
@@ -31631,6 +31880,9 @@
     "hailee_steinfeld": [
       "tag_group:people"
     ],
+    "hayden_panettiere": [
+      "tag_group:people"
+    ],
     "heath_ledger": [
       "tag_group:people"
     ],
@@ -31808,6 +32060,9 @@
     "odagiri_joe": [
       "tag_group:people"
     ],
+    "ohba_kenji": [
+      "tag_group:people"
+    ],
     "oomura_kon": [
       "tag_group:people"
     ],
@@ -31892,6 +32147,9 @@
     "terry_crews": [
       "tag_group:people"
     ],
+    "tim_curry": [
+      "tag_group:people"
+    ],
     "tobey_maguire": [
       "tag_group:people"
     ],
@@ -31907,6 +32165,9 @@
     "tommy_lee_jones": [
       "tag_group:people"
     ],
+    "tsuchida_hiroshi": [
+      "tag_group:people"
+    ],
     "van_darkholme": [
       "tag_group:people"
     ],
@@ -31914,6 +32175,9 @@
       "tag_group:people"
     ],
     "vincent_price": [
+      "tag_group:people"
+    ],
+    "walter_koenig": [
       "tag_group:people"
     ],
     "will_smith": [
@@ -32180,6 +32444,9 @@
     "john_paul_jones": [
       "tag_group:people"
     ],
+    "johnny_gioeli": [
+      "tag_group:people"
+    ],
     "jonne_jarvela": [
       "tag_group:people"
     ],
@@ -32375,6 +32642,9 @@
     "scatman_john": [
       "tag_group:people"
     ],
+    "senoue_jun": [
+      "tag_group:people"
+    ],
     "serj_tankian": [
       "tag_group:people"
     ],
@@ -32412,6 +32682,9 @@
       "tag_group:people"
     ],
     "takeuchi_mariya": [
+      "tag_group:people"
+    ],
+    "theodora_(singer)": [
       "tag_group:people"
     ],
     "thomas_bangalter": [
@@ -32475,6 +32748,9 @@
       "tag_group:people"
     ],
     "arino_shin'ya": [
+      "tag_group:people"
+    ],
+    "bill_cosby": [
       "tag_group:people"
     ],
     "bob_ross": [
@@ -32951,6 +33227,9 @@
     "augusto_jose_ramon_pinochet_ugarte": [
       "tag_group:people"
     ],
+    "salvador_allende": [
+      "tag_group:people"
+    ],
     "sebastian_pinera": [
       "tag_group:people"
     ],
@@ -33145,6 +33424,9 @@
       "tag_group:people"
     ],
     "jeffrey_epstein": [
+      "tag_group:people"
+    ],
+    "jensen_huang": [
       "tag_group:people"
     ],
     "mark_zuckerberg": [
@@ -34090,6 +34372,9 @@
     "tosaki_keita": [
       "tag_group:people"
     ],
+    "tsumura_akihide": [
+      "tag_group:people"
+    ],
     "tsunoda_kouichi": [
       "tag_group:people"
     ],
@@ -34106,6 +34391,9 @@
       "tag_group:people"
     ],
     "yano_takayuki": [
+      "tag_group:people"
+    ],
+    "yasuda_shogo": [
       "tag_group:people"
     ],
     "yokoyama_kazuo": [
@@ -34130,6 +34418,9 @@
       "tag_group:people"
     ],
     "sidney_crosby": [
+      "tag_group:people"
+    ],
+    "wayne_gretzky": [
       "tag_group:people"
     ],
     "mixed_martial_arts": [
@@ -34474,6 +34765,12 @@
     "zhou_guanyu": [
       "tag_group:people"
     ],
+    "skateboarding": [
+      "tag_group:people"
+    ],
+    "tony_hawk": [
+      "tag_group:people"
+    ],
     "matsuoka_shuuzou": [
       "tag_group:people"
     ],
@@ -34607,6 +34904,9 @@
       "tag_group:people"
     ],
     "michael_wittmann": [
+      "tag_group:people"
+    ],
+    "mike_vining": [
       "tag_group:people"
     ],
     "miguel_hidalgo": [
@@ -37398,7 +37698,7 @@
     "brazil_dog_dance_(meme)": [
       "tag_group:dances"
     ],
-    "buri_hamachi": [
+    "buri_hamachi_(meme)": [
       "tag_group:dances"
     ],
     "caipirinha_(meme)": [
@@ -38078,9 +38378,6 @@
       "tag_group:food_tags"
     ],
     "lotus_root": [
-      "tag_group:food_tags"
-    ],
-    "artemisia_argyi": [
       "tag_group:food_tags"
     ],
     "mint": [
@@ -39697,7 +39994,7 @@
     "cocktail": [
       "tag_group:food_tags"
     ],
-    "blue_hawaii": [
+    "blue_hawaii_(drink)": [
       "tag_group:food_tags"
     ],
     "caesar_(drink)": [
@@ -40765,6 +41062,9 @@
     "dondake": [
       "tag_group:phrases"
     ],
+    "don't_you_have_a_human_heart?_(meme)": [
+      "tag_group:phrases"
+    ],
     "eat_sleep_x_repeat_(meme)": [
       "tag_group:phrases"
     ],
@@ -40775,6 +41075,9 @@
       "tag_group:phrases"
     ],
     "horosho": [
+      "tag_group:phrases"
+    ],
+    "how'd_you_know_(jujutsu_kaisen)_(meme)": [
       "tag_group:phrases"
     ],
     "i'm_stuff_(meme)": [
@@ -40819,10 +41122,19 @@
     "is_that_so": [
       "tag_group:phrases"
     ],
+    "it's_been_3000_years..._(meme)": [
+      "tag_group:phrases"
+    ],
     "it's_not_you._sit_down": [
       "tag_group:phrases"
     ],
     "it's_embarrassing_to_be_gossiped": [
+      "tag_group:phrases"
+    ],
+    "it's_just_not_right!": [
+      "tag_group:phrases"
+    ],
+    "it's_super_effective": [
       "tag_group:phrases"
     ],
     "kashikoma!": [
@@ -40853,6 +41165,9 @@
       "tag_group:phrases"
     ],
     "nanodesu_(phrase)": [
+      "tag_group:phrases"
+    ],
+    "next_it's_your_turn_(meme)": [
       "tag_group:phrases"
     ],
     "nipa~": [
@@ -40894,7 +41209,13 @@
     "snap_my_choker_(phrase)": [
       "tag_group:phrases"
     ],
+    "thank_you_chainsaw_man_(meme)": [
+      "tag_group:phrases"
+    ],
     "they're_not_panties": [
+      "tag_group:phrases"
+    ],
+    "this_is_sparta_(meme)": [
       "tag_group:phrases"
     ],
     "this_is_what_an_amazing_mom_looks_like_(meme)": [
@@ -41443,9 +41764,6 @@
     "capacitor": [
       "tag_group:technology"
     ],
-    "circuit_board": [
-      "tag_group:technology"
-    ],
     "light_bulb": [
       "tag_group:technology"
     ],
@@ -41671,9 +41989,6 @@
       "tag_group:theme"
     ],
     "family_bonding": [
-      "tag_group:theme"
-    ],
-    "grand_scale": [
       "tag_group:theme"
     ],
     "major_injury_underreaction": [
@@ -42793,6 +43108,12 @@
     "orientation_play": [
       "tag_group:gender_nonconformity"
     ],
+    "drag_queen": [
+      "tag_group:gender_nonconformity"
+    ],
+    "drag_king": [
+      "tag_group:gender_nonconformity"
+    ],
     "femboy_hooters_(meme)": [
       "tag_group:gender_nonconformity"
     ],
@@ -43595,10 +43916,19 @@
     "arc_the_lad": [
       "tag_group:role-playing_games"
     ],
+    "arc_the_lad_i": [
+      "tag_group:role-playing_games"
+    ],
     "arc_the_lad_ii": [
       "tag_group:role-playing_games"
     ],
     "arc_the_lad_iii": [
+      "tag_group:role-playing_games"
+    ],
+    "arc_the_lad_twilight_of_the_spirits": [
+      "tag_group:role-playing_games"
+    ],
+    "arc_the_lad_generation": [
       "tag_group:role-playing_games"
     ],
     "arcturus": [
@@ -43670,7 +44000,7 @@
     "atelier_elkrone": [
       "tag_group:role-playing_games"
     ],
-    "atelier_ryza": [
+    "atelier_ryza_(series)": [
       "tag_group:role-playing_games"
     ],
     "atelier_ryza_2": [
@@ -43794,6 +44124,15 @@
     "diablo_4": [
       "tag_group:role-playing_games"
     ],
+    "digimon_adventure:_anode/cathode_tamer": [
+      "tag_group:role-playing_games"
+    ],
+    "digimon_adventure_02:_tag_tamers": [
+      "tag_group:role-playing_games"
+    ],
+    "digimon_story": [
+      "tag_group:role-playing_games"
+    ],
     "digimon_story:_sunburst_and_moonlight": [
       "tag_group:role-playing_games"
     ],
@@ -43810,6 +44149,9 @@
       "tag_group:role-playing_games"
     ],
     "digimon_world": [
+      "tag_group:role-playing_games"
+    ],
+    "digimon_world_2": [
       "tag_group:role-playing_games"
     ],
     "digimon_world_3": [
@@ -43851,6 +44193,9 @@
     "drag-on_dragoon": [
       "tag_group:role-playing_games"
     ],
+    "drag-on_dragoon_1": [
+      "tag_group:role-playing_games"
+    ],
     "drag-on_dragoon_2": [
       "tag_group:role-playing_games"
     ],
@@ -43867,6 +44212,9 @@
       "tag_group:role-playing_games"
     ],
     "dragon_age:_inquisition": [
+      "tag_group:role-playing_games"
+    ],
+    "dragon_age:_the_veilguard": [
       "tag_group:role-playing_games"
     ],
     "dragon's_crown": [
@@ -43908,6 +44256,9 @@
     "dragon_quest_xi": [
       "tag_group:role-playing_games"
     ],
+    "dragon_quest_xii": [
+      "tag_group:role-playing_games"
+    ],
     "dragon_quest_monsters": [
       "tag_group:role-playing_games"
     ],
@@ -43926,7 +44277,16 @@
     "umi_no_oriuta": [
       "tag_group:role-playing_games"
     ],
-    "sora_no_kiseki": [
+    "sora_no_kiseki_(series)": [
+      "tag_group:role-playing_games"
+    ],
+    "sora_no_kiseki_fc": [
+      "tag_group:role-playing_games"
+    ],
+    "sora_no_kiseki_sc": [
+      "tag_group:role-playing_games"
+    ],
+    "sora_no_kiseki_the_3rd": [
       "tag_group:role-playing_games"
     ],
     "zero_no_kiseki": [
@@ -43969,6 +44329,18 @@
       "tag_group:role-playing_games"
     ],
     "estpolis_denki": [
+      "tag_group:role-playing_games"
+    ],
+    "estpolis_denki_i": [
+      "tag_group:role-playing_games"
+    ],
+    "estpolis_denki_ii": [
+      "tag_group:role-playing_games"
+    ],
+    "estpolis:_the_lands_cursed_by_the_gods": [
+      "tag_group:role-playing_games"
+    ],
+    "estpolis_denki:_yomigaeru_densetsu": [
       "tag_group:role-playing_games"
     ],
     "eternal_arcadia": [
@@ -44036,6 +44408,9 @@
       "tag_group:role-playing_games"
     ],
     "final_fantasy_vii_rebirth": [
+      "tag_group:role-playing_games"
+    ],
+    "final_fantasy_vii_revelation": [
       "tag_group:role-playing_games"
     ],
     "final_fantasy_ix": [
@@ -44191,16 +44566,31 @@
     "grandia": [
       "tag_group:role-playing_games"
     ],
+    "grandia_i": [
+      "tag_group:role-playing_games"
+    ],
     "grandia_ii": [
       "tag_group:role-playing_games"
     ],
     "grandia_iii": [
       "tag_group:role-playing_games"
     ],
+    "grandia:_parallel_trippers": [
+      "tag_group:role-playing_games"
+    ],
+    "grandia_online": [
+      "tag_group:role-playing_games"
+    ],
+    "grandia_xtreme": [
+      "tag_group:role-playing_games"
+    ],
     "grimgrimoire": [
       "tag_group:role-playing_games"
     ],
     "growlanser": [
+      "tag_group:role-playing_games"
+    ],
+    "growlanser_i": [
       "tag_group:role-playing_games"
     ],
     "growlanser_ii": [
@@ -44210,6 +44600,9 @@
       "tag_group:role-playing_games"
     ],
     "growlanser_iv": [
+      "tag_group:role-playing_games"
+    ],
+    "growlanser_iv:_over_reloaded": [
       "tag_group:role-playing_games"
     ],
     "growlanser_v": [
@@ -44251,6 +44644,9 @@
     "kingdom_hearts_iii": [
       "tag_group:role-playing_games"
     ],
+    "kingdom_hearts_iv": [
+      "tag_group:role-playing_games"
+    ],
     "la_pucelle_tactics": [
       "tag_group:role-playing_games"
     ],
@@ -44269,16 +44665,10 @@
     "langrisser_v": [
       "tag_group:role-playing_games"
     ],
-    "the_legend_of_dragoon": [
-      "tag_group:role-playing_games"
-    ],
     "legaia_densetsu": [
       "tag_group:role-playing_games"
     ],
     "legaia_2": [
-      "tag_group:role-playing_games"
-    ],
-    "the_legend_of_xanadu": [
       "tag_group:role-playing_games"
     ],
     "lineage": [
@@ -44602,6 +44992,9 @@
       "tag_group:role-playing_games"
     ],
     "pokemon_legends:_z-a": [
+      "tag_group:role-playing_games"
+    ],
+    "pokemon_winds_and_waves": [
       "tag_group:role-playing_games"
     ],
     "pokemon_ranger_(series)": [
@@ -45003,10 +45396,28 @@
     "the_elder_scrolls": [
       "tag_group:role-playing_games"
     ],
+    "the_elder_scrolls:_arena": [
+      "tag_group:role-playing_games"
+    ],
+    "the_elder_scrolls_ii:_daggerfall": [
+      "tag_group:role-playing_games"
+    ],
+    "the_elder_scrolls_iii:_morrowind": [
+      "tag_group:role-playing_games"
+    ],
     "the_elder_scrolls_iv:_oblivion": [
       "tag_group:role-playing_games"
     ],
     "the_elder_scrolls_v:_skyrim": [
+      "tag_group:role-playing_games"
+    ],
+    "the_elder_scrolls_online": [
+      "tag_group:role-playing_games"
+    ],
+    "the_legend_of_dragoon": [
+      "tag_group:role-playing_games"
+    ],
+    "the_legend_of_xanadu": [
       "tag_group:role-playing_games"
     ],
     "the_surge": [
@@ -46713,9 +47124,6 @@
     "cleaned": [
       "tag_group:metatags"
     ],
-    "colorized": [
-      "tag_group:metatags"
-    ],
     "paintschainer_(medium)": [
       "tag_group:metatags",
       "tag_group:drawing_software"
@@ -47017,6 +47425,9 @@
     "painttool_sai_(medium)": [
       "tag_group:drawing_software"
     ],
+    "paper:_sketch_draw_and_create_(medium)": [
+      "tag_group:drawing_software"
+    ],
     "pastela_(medium)": [
       "tag_group:drawing_software"
     ],
@@ -47044,6 +47455,9 @@
     "sketchable_(medium)": [
       "tag_group:drawing_software"
     ],
+    "sony_sketch_(medium)": [
+      "tag_group:drawing_software"
+    ],
     "tux_paint_(medium)": [
       "tag_group:drawing_software"
     ],
@@ -47060,6 +47474,9 @@
       "tag_group:drawing_software"
     ],
     "pixilart_(medium)": [
+      "tag_group:drawing_software"
+    ],
+    "resprite_(medium)": [
       "tag_group:drawing_software"
     ],
     "paint_chat_(medium)": [
@@ -47098,6 +47515,9 @@
     "after_effects_(medium)": [
       "tag_group:drawing_software"
     ],
+    "alight_motion_(medium)": [
+      "tag_group:drawing_software"
+    ],
     "dragonbones_(medium)": [
       "tag_group:drawing_software"
     ],
@@ -47134,9 +47554,6 @@
     "adobe_premiere_(medium)": [
       "tag_group:drawing_software"
     ],
-    "alight_motion_(medium)": [
-      "tag_group:drawing_software"
-    ],
     "capcut_(medium)": [
       "tag_group:drawing_software"
     ],
@@ -47156,6 +47573,9 @@
       "tag_group:drawing_software"
     ],
     "autodesk_3ds_max_(medium)": [
+      "tag_group:drawing_software"
+    ],
+    "autodesk_arnold_(medium)": [
       "tag_group:drawing_software"
     ],
     "blender_(medium)": [
@@ -47219,6 +47639,9 @@
       "tag_group:drawing_software"
     ],
     "unreal_engine_(medium)": [
+      "tag_group:drawing_software"
+    ],
+    "vroid_(medium)": [
       "tag_group:drawing_software"
     ],
     "xnalara_(medium)": [
@@ -47292,9 +47715,6 @@
     ],
     "imageready_(medium)": [
       "tag_group:drawing_software"
-    ],
-    "recolored_(medium)": [
-      "tag_group:drawing_software"
     ]
   },
   "group_to_tags": {
@@ -47309,6 +47729,7 @@
       "humanization",
       "kemonomimi_mode",
       "umafication",
+      "mahouification",
       "mechanization",
       "monsterification",
       "objectification",
@@ -47334,13 +47755,16 @@
       "missing_legwear",
       "no_mask",
       "no_earrings",
-      "alternate_breast_size",
       "alternate_breast_size_(larger)",
       "alternate_breast_size_(smaller)",
       "alternate_ass_size_(larger)",
-      "alternate_body_size",
+      "alternate_ass_size_(smaller)",
+      "alternate_penis_size_(larger)",
       "alternate_wings",
       "alternate_skin_color",
+      "darkened_skin",
+      "lightened_skin",
+      "humanized_skin_color",
       "fatter_than_canon",
       "more_muscular_than_canon",
       "no_animal_ears",
@@ -47381,35 +47805,93 @@
       "genderswap",
       "genderswap_(mtf)",
       "genderswap_(ftm)",
-      "if_they_mated",
+      "fanchild",
       "alternate_universe",
       "anachronism"
     ],
     "tag_group:image_composition": [
+      "bird's_eye_view",
+      "close-up",
       "dutch_angle",
       "from_above",
       "from_behind",
       "from_below",
       "from_side",
+      "profile",
       "high_up",
       "multiple_views",
       "sideways",
       "straight-on",
       "upside-down",
-      "atmospheric_perspective",
-      "fisheye",
-      "panorama",
+      "wide_shot",
+      "very_wide_shot",
+      "absurdly_wide_shot",
+      "worm's_eye_view",
       "perspective",
+      "atmospheric_perspective",
+      "depth_of_field",
+      "fisheye",
+      "forced_perspective",
+      "foreshortening",
+      "isometric",
+      "panorama",
+      "360_panorama",
       "vanishing_point",
-      "variations",
+      "split_depth",
+      "above_clouds",
+      "cut-away",
+      "diorama",
+      "faux_figurine",
+      "floorplan",
+      "dollhouse_view",
+      "layout_plan",
+      "from_inside",
+      "from_outside",
+      "grand_scale",
+      "pov",
+      "projected_inset",
+      "partially_underwater_shot",
+      "underwater_shot",
+      "tachi-e",
+      "head_only",
+      "portrait",
+      "upper_body",
+      "cowboy_shot",
+      "feet_out_of_frame",
+      "full_body",
+      "lower_body",
+      "split_crop",
+      "out_of_frame",
+      "out-of-frame_censoring",
+      "mouth_out_of_frame",
+      "eyes_out_of_frame",
+      "head_out_of_frame",
+      "arm_out_of_frame",
+      "foot_out_of_frame",
+      "knees_out_of_frame",
+      "cropped_head",
+      "cropped_shoulders",
+      "cropped_arms",
+      "cropped_torso",
+      "cropped_legs",
       "afterimage",
-      "border",
-      "fading_border",
-      "inset_border",
-      "ornate_border",
-      "outside_border",
-      "rounded_corners",
-      "viewfinder",
+      "circle_formation",
+      "cut-in",
+      "collage",
+      "group_profile",
+      "lineup",
+      "column_lineup",
+      "column_lineup_background",
+      "grid_lineup",
+      "mosaic_art",
+      "opposing_sides",
+      "symmetry",
+      "complete_symmetry",
+      "rotational_symmetry",
+      "polar_opposites",
+      "triptych_(art)",
+      "variations",
+      "zoom_layer",
       "chart",
       "bust_chart",
       "character_chart",
@@ -47419,33 +47901,24 @@
       "relationship_graph",
       "seating_chart",
       "stats",
-      "collage",
-      "column_lineup",
-      "diorama",
-      "faux_figurine",
-      "from_outside",
-      "glitch",
-      "isometric",
+      "omake",
+      "fake_scrollbar",
+      "social_media_composition",
+      "border",
+      "fading_border",
+      "inset_border",
+      "ornate_border",
+      "partial_border",
+      "outside_border",
+      "rounded_corners",
+      "viewfinder",
+      "drop_shadow",
       "letterboxed",
       "pillarboxed",
-      "lineup",
-      "mosaic_art",
-      "photomosaic",
+      "picture_frame",
       "negative_space",
-      "omake",
-      "out_of_frame",
-      "fake_scrollbar",
-      "out-of-frame_censoring",
-      "partially_underwater_shot",
-      "pov",
-      "social_media_composition",
-      "symmetry",
-      "polar_opposites",
-      "rotational_symmetry",
-      "tachi-e",
+      "outline",
       "trim_marks",
-      "zoom_layer",
-      "projected_inset",
       "3d",
       "animated",
       "animated_gif",
@@ -47503,7 +47976,7 @@
       "kirigami",
       "lineart",
       "no_lineart",
-      "outline",
+      "photomosaic",
       "oekaki",
       "official_art",
       "phonecard_(medium)",
@@ -47528,7 +48001,6 @@
       "tall_image",
       "tegaki",
       "transparent_background",
-      "triptych_(art)",
       "thumbnail_collage",
       "vector_trace",
       "official_wallpaper",
@@ -47574,29 +48046,6 @@
       "thigh_focus",
       "weapon_focus",
       "wind_chime_focus",
-      "portrait",
-      "upper_body",
-      "cowboy_shot",
-      "feet_out_of_frame",
-      "full_body",
-      "wide_shot",
-      "very_wide_shot",
-      "lower_body",
-      "head_out_of_frame",
-      "eyes_out_of_frame",
-      "arm_out_of_frame",
-      "foot_out_of_frame",
-      "knees_out_of_frame",
-      "close-up",
-      "cropped_legs",
-      "cropped_torso",
-      "cropped_arms",
-      "cropped_shoulders",
-      "cropped_head",
-      "cut-in",
-      "profile",
-      "group_profile",
-      "split_crop",
       "abstract",
       "art_deco",
       "art_nouveau",
@@ -47626,14 +48075,12 @@
       "chromatic_aberration",
       "heavy_chromatic_aberration",
       "diffraction_spikes",
-      "depth_of_field",
       "distortion",
       "dithering",
       "double_exposure",
-      "drop_shadow",
       "emphasis_lines",
       "film_grain",
-      "foreshortening",
+      "glitch",
       "gradient",
       "halftone",
       "ben-day_dots",
@@ -47832,6 +48279,8 @@
       "playing_card",
       "cherry_background",
       "cherry",
+      "circuit_board_background",
+      "circuit_board",
       "cloud_background",
       "cloud",
       "fiery_background",
@@ -47935,7 +48384,7 @@
       "slime_censor",
       "smoke_censor",
       "water_censor",
-      "wing_censor",
+      "convenient_wing",
       "convenient_censoring",
       "convenient_uncensoring",
       "convenient_arm",
@@ -48074,10 +48523,13 @@
       "saturated",
       "colorful",
       "neon_palette",
+      "imageboard_colors",
+      "neapolitan_palette",
       "cool_colors",
       "warm_colors",
       "analogous_colors",
       "complementary_colors",
+      "hue_shifting",
       "triadic_colors",
       "primary_colors",
       "gradient_filter",
@@ -48086,34 +48538,37 @@
       "double_exposure",
       "colored_lineart",
       "color_trace",
+      "no_lineart",
       "flat_color",
       "blending",
       "anime_coloring",
       "watercolor_effect",
       "ligne_claire",
-      "saturated_background",
+      "alternate_color",
+      "color_coordination",
+      "color-coded",
+      "color_connection",
+      "color-adjusted_cosplay",
+      "color_switch",
+      "palette_swap",
+      "rainbow_order",
       "reverse_palettes",
+      "saturated_background",
       "split_theme",
       "gradient_theme",
-      "imageboard_colors",
-      "neapolitan_palette",
-      "hue_shifting",
       "rainbow_theme",
       "ultraviolet_light",
       "multiple_theme_colors",
       "overexposure",
+      "transparent",
+      "anaglyph",
       "color_guide",
       "color_drain",
-      "color_connection",
-      "color_coordination",
-      "color-coded",
-      "palette_swap",
-      "color_switch",
-      "rainbow_order",
       "chromatic_aberration",
       "heavy_chromatic_aberration",
-      "anaglyph",
-      "iridescent"
+      "iridescent",
+      "coloring_page",
+      "colorized"
     ],
     "tag_group:fine_art_parody": [
       "fine_art_parody",
@@ -48130,6 +48585,8 @@
       "liberty_leading_the_people",
       "the_scream",
       "nighthawks",
+      "automat_(edward_hopper)",
+      "the_meeting_on_the_turret_stairs",
       "romeo_and_juliet_(francis_dicksee)",
       "la_maja_desnuda",
       "la_maja_vestida",
@@ -48138,6 +48595,7 @@
       "the_kiss",
       "the_making_of_the_perfect_martini",
       "the_sin_(heinrich_lossow)",
+      "beauty_looking_back",
       "kanagawa_oki_nami_ura",
       "gaifu_kaisei",
       "koshu_misaka_suimen",
@@ -48169,6 +48627,7 @@
       "the_creation_of_adam",
       "triple_self-portrait_(norman_rockwell)",
       "freedom_of_speech",
+      "the_cyclops_(redon)",
       "still_life_with_apples_and_oranges",
       "jeune_fille_devant_un_miroir_(picasso)",
       "springtime_(pierre_auguste_cot)",
@@ -48179,6 +48638,7 @@
       "the_pilgrim_(magritte)",
       "the_son_of_man_(magritte)",
       "the_empire_of_light_(magritte)",
+      "le_blanc-seing",
       "l'amour_de_pierrot",
       "the_persistence_of_memory",
       "the_birth_of_venus",
@@ -48416,6 +48876,9 @@
       "grind_fiction",
       "heisei_retro",
       "memphis_design",
+      "populuxe",
+      "psychedelic",
+      "rave_flyer_(style)",
       "retrofuturism",
       "shoe_diva",
       "silkpunk",
@@ -48424,6 +48887,7 @@
       "superflat",
       "synthwave",
       "tenshi_kaiwai",
+      "tropical",
       "uchuu_kei",
       "vaporwave",
       "weirdcore",
@@ -48451,15 +48915,30 @@
       "impressionism",
       "ligne_claire",
       "low_poly",
+      "minimalism",
       "nihonga",
       "ink_wash_painting",
       "ukiyo-e",
-      "rubber_hose_(style)",
+      "pop_art",
       "surreal",
+      "toon_(style)",
+      "western_comics_(style)",
       "architecture",
+      "bokeh",
+      "doily",
+      "drop_shadow",
+      "egasumi",
       "flourish_(design)",
+      "halftone",
+      "halftone_shape",
+      "meandros",
+      "paisley",
+      "seigaiha",
+      "shippou_(pattern)",
+      "sunburst",
       "tattoo",
-      "vector_circles"
+      "vector_circles",
+      "xiangyun"
     ],
     "tag_group:patterns": [
       "asa_no_ha_(pattern)",
@@ -48472,6 +48951,7 @@
       "karakusa_(pattern)",
       "kikumon",
       "kikkoumon",
+      "bishamon_kikkou",
       "kojitsunagi_(pattern)",
       "matsu_symbol",
       "ryuusuimon",
@@ -48862,6 +49342,7 @@
       "profanity",
       "pun",
       "rhyme",
+      "yojijukugo",
       "billboard",
       "body_writing",
       "calendar_(object)",
@@ -48918,7 +49399,7 @@
       "thinking",
       "writing",
       "chinese_text",
-      "bopomofo_text",
+      "bopomofo",
       "cantonese_text",
       "minnan_text",
       "oracle_bone_script",
@@ -48932,7 +49413,8 @@
       "furigana",
       "nonstandard_furigana",
       "romaji_text",
-      "kunreishiki",
+      "kunrei-shiki",
+      "nihon-shiki",
       "kiriji_text",
       "hmong_text",
       "indonesian_text",
@@ -49314,6 +49796,8 @@
     ],
     "tag_group:ass": [
       "ass",
+      "alternate_ass_size_(larger)",
+      "alternate_ass_size_(smaller)",
       "ass_expansion",
       "bad_ass",
       "flat_ass",
@@ -49527,7 +50011,6 @@
       "symmetrical_docking",
       "breast-to-pectoral_docking",
       "nipple-to-nipple",
-      "alternate_breast_size",
       "alternate_breast_size_(larger)",
       "alternate_breast_size_(smaller)",
       "between_breasts",
@@ -49576,6 +50059,7 @@
       "anger_vein",
       "annoyed",
       "clenched_teeth",
+      "furious",
       "glaring",
       "scowl",
       "blush",
@@ -49585,6 +50069,7 @@
       "nose_blush",
       "bored",
       "closed_eyes",
+      "cocked_eyebrow",
       "confident",
       "confused",
       "crazy",
@@ -49892,7 +50377,7 @@
       "bone-shaped_pupils",
       "butterfly-shaped_pupils",
       "cat-shaped_pupils",
-      "clock_eyes",
+      "clock-shaped_pupils",
       "clover-shaped_pupils",
       "crescent-shaped_pupils",
       "cross-shaped_pupils",
@@ -50016,6 +50501,7 @@
       "eyeliner",
       "eyeshadow",
       "mascara",
+      "looking_ahead",
       "looking_afar",
       "looking_around",
       "looking_at_another",
@@ -50104,7 +50590,7 @@
       "grabbing_own_hair",
       "playing_with_own_hair",
       "adjusting_hair",
-      "bunching_hair",
+      "bunching_own_hair",
       "hair_flip",
       "hair_lift",
       "tucking_hair",
@@ -50410,6 +50896,7 @@
       "parted_hair",
       "mohawk",
       "oseledets",
+      "tonsure",
       "lone_nape_hair",
       "luo_ji_(hairstyle)",
       "double_luo_ji",
@@ -51109,6 +51596,7 @@
       "full_scorpion",
       "fighting_stance",
       "battoujutsu_stance",
+      "forward_fold",
       "spread_eagle_position",
       "squatting",
       "stretching",
@@ -51487,7 +51975,7 @@
       "wing_hold",
       "heart_wings",
       "wing_biting",
-      "wing_censor",
+      "convenient_wing",
       "wing_hug",
       "wingjob",
       "wing_umbrella",
@@ -52557,7 +53045,7 @@
       "diadem",
       "fengguan",
       "mini_crown",
-      "saishi",
+      "hirabitai",
       "tiara",
       "aviator_cap",
       "balaclava",
@@ -52833,7 +53321,7 @@
       "reverse_outfit",
       "reverse_bikini_armor",
       "reverse_bunnysuit",
-      "anal_ball_wear",
+      "anally_anchored_clothes",
       "maebari",
       "nipple_ring_dress",
       "pasties"
@@ -52903,12 +53391,12 @@
       "rolling_sleeves_up",
       "grabbing_another's_sleeve",
       "sleeveless",
-      "sleeveless_shirt",
       "sleeveless_dress",
       "sleeveless_duster",
       "sleeveless_hoodie",
       "sleeveless_jacket",
       "sleeveless_kimono",
+      "sleeveless_shirt",
       "sleeveless_sweater",
       "sleeveless_turtleneck",
       "vest",
@@ -53085,6 +53573,7 @@
       "acubi",
       "bodycon",
       "idol_clothes",
+      "minguo_feng",
       "wishcore",
       "yabi_fashion",
       "xinzhongshi",
@@ -53191,6 +53680,7 @@
       "minoan_clothes",
       "norwegian_clothes",
       "polish_clothes",
+      "portuguese_clothes",
       "romanian_clothes",
       "russian_clothes",
       "sami_clothes",
@@ -53209,7 +53699,6 @@
       "chilean_clothes",
       "colombian_clothes",
       "peruvian_clothes",
-      "portuguese_clothes",
       "fashion",
       "fashion_style_request"
     ],
@@ -53503,7 +53992,7 @@
       "skirt_lift",
       "naked_apron",
       "nearly_naked_apron",
-      "naked_bandage",
+      "naked_bandages",
       "naked_cape",
       "naked_capelet",
       "naked_chocolate",
@@ -54069,6 +54558,7 @@
       "piledriver_(sex)",
       "mounting",
       "standing_missionary",
+      "belly_riding",
       "bound_arms",
       "bound_elbows",
       "bound_fingers",
@@ -54098,6 +54588,7 @@
     "tag_group:bdsm_and_torture": [
       "bdsm",
       "torture",
+      "ageplay",
       "adult_baby",
       "body_writing",
       "clothed_female_nude_female",
@@ -54115,7 +54606,10 @@
       "orgasm_denial",
       "pet_play",
       "public_indecency",
+      "exhibitionism",
       "public_nudity",
+      "public_masturbation",
+      "public_vibrator",
       "public_use",
       "slave",
       "sex_slave",
@@ -54141,6 +54635,7 @@
       "hogtie",
       "hogtie_carry",
       "reverse_prayer",
+      "shrimp_tie",
       "cage",
       "behind_bars",
       "cage_interior",
@@ -54210,7 +54705,7 @@
       "tooth_pulling",
       "water_torture",
       "whipping",
-      "elbowing",
+      "hitting_with_elbow",
       "kicking",
       "kneeing",
       "punching",
@@ -56199,6 +56694,8 @@
       "anemone_(flower)",
       "angel's_trumpet_(flower)",
       "anthurium",
+      "apricot_blossom",
+      "apple_blossoms",
       "arisaema_(flower)",
       "azalea_(flower)",
       "baby's-breath",
@@ -56272,6 +56769,7 @@
       "hemerocallis",
       "hepatica_(flower)",
       "hibiscus",
+      "hibiscus_mutabilis",
       "hollyhock",
       "hyacinth",
       "hydrangea",
@@ -56307,6 +56805,7 @@
       "pansy",
       "pasqueflower",
       "passion_flower",
+      "paulownia",
       "peach_blossom",
       "pear_blossom",
       "pentas_(flower)",
@@ -56354,6 +56853,7 @@
       "tulip",
       "violet_(flower)",
       "water_lily_flower",
+      "winter_jasmine",
       "wisteria",
       "wolfsbane_(flower)",
       "zinnia",
@@ -57495,6 +57995,7 @@
       "firecrackers",
       "fireworks",
       "dao_fu",
+      "antithetical_couplet",
       "nian_(mythology)",
       "lion_dance",
       "dragon_dance",
@@ -57515,6 +58016,8 @@
       "zongzi",
       "ribbon_of_saint_george",
       "dragon_boat",
+      "dack_egg",
+      "artemisia_argyi",
       "tanzaku",
       "paper_lantern",
       "lantern_on_liquid",
@@ -57535,7 +58038,7 @@
       "tsukimi_dango",
       "happy_halloween",
       "jack-o'-lantern",
-      "trick_or_treat",
+      "trick_or_treat_(phrase)",
       "chitose_ame",
       "hifu",
       "turkey_(food)",
@@ -57764,13 +58267,13 @@
       "wooden_bridge",
       "canal",
       "city",
+      "cityscape",
       "floating_city",
-      "rural",
-      "suburb",
+      "skyline",
       "slums",
-      "town",
+      "suburb",
       "town_square",
-      "village",
+      "urban",
       "dam",
       "dock",
       "drydock",
@@ -57810,10 +58313,13 @@
       "stone_walkway",
       "street",
       "running_track",
+      "rural",
       "shooting_range",
       "soccer_field",
+      "town",
       "trench",
       "tunnel",
+      "village",
       "wharf",
       "well",
       "zoo",
@@ -57960,7 +58466,6 @@
       "youkai_mountain",
       "architecture",
       "battlefield",
-      "cityscape",
       "landscape",
       "space",
       "asteroid",
@@ -58044,6 +58549,7 @@
       "emi_lo",
       "emily_sun",
       "endou_aya",
+      "eric_bauza",
       "erica_lindbeck",
       "erica_mendez",
       "erika_harlacher",
@@ -58105,6 +58611,7 @@
       "ichimichi_mao",
       "ichinose_kana",
       "iguchi_yuka",
+      "ikeda_masako",
       "ikezawa_haruna",
       "imai_asami",
       "imamura_ayaka",
@@ -58129,6 +58636,7 @@
       "jennifer_hale",
       "jenny_yokobori",
       "jenya_davidyuk",
+      "jock_blaney",
       "joe_zieja",
       "johnny_yong_bosch",
       "jordan_paul_haro",
@@ -58328,6 +58836,7 @@
       "shinohara_emi",
       "shintani_mayumi",
       "shintani_ryouko",
+      "shioya_kouzou",
       "shiraishi_minoru",
       "shiraishi_ryouko",
       "shiratori_yuri",
@@ -58401,6 +58910,7 @@
       "yamadera_kouichi",
       "yamaguchi_kappei",
       "yamazaki_takumi",
+      "yamazaki_wakana",
       "yanaga_kazuko",
       "yao_kazuki",
       "yasuno_kiyono",
@@ -58432,10 +58942,13 @@
       "anno_hideaki_(person)",
       "araki_hirohiko_(person)",
       "arthur_conan_doyle",
+      "chiba_tetsuya_(mangaka)",
       "christopher_nolan",
       "david_lynch",
       "derrick_j._wyatt",
       "du_fu",
+      "eddie_murphy",
+      "franz_kafka_(real_life)",
       "fujiko_f_fujio_(character)",
       "fujiwara_cocoa_(mangaka)",
       "georg_hegel",
@@ -58546,6 +59059,7 @@
       "ewan_mcgregor",
       "harrison_ford",
       "hailee_steinfeld",
+      "hayden_panettiere",
       "heath_ledger",
       "henry_cavill",
       "hisamoto_masami",
@@ -58606,6 +59120,7 @@
       "nichelle_nichols",
       "nicolas_cage",
       "odagiri_joe",
+      "ohba_kenji",
       "oomura_kon",
       "oscar_isaac",
       "pam_grier",
@@ -58634,14 +59149,17 @@
       "sylvester_stallone",
       "takano_hassei",
       "terry_crews",
+      "tim_curry",
       "tobey_maguire",
       "tom_cruise",
       "tom_hanks",
       "tom_holland",
       "tommy_lee_jones",
+      "tsuchida_hiroshi",
       "van_darkholme",
       "vin_diesel",
       "vincent_price",
+      "walter_koenig",
       "will_smith",
       "willem_dafoe",
       "william_shatner",
@@ -58737,6 +59255,7 @@
       "john_densmore",
       "john_lennon",
       "john_paul_jones",
+      "johnny_gioeli",
       "jonne_jarvela",
       "joseph_hahn",
       "junna_(singer)",
@@ -58806,6 +59325,7 @@
       "rose_(blackpink)",
       "sakai_shogo",
       "scatman_john",
+      "senoue_jun",
       "serj_tankian",
       "seulgi_(red_velvet)",
       "skrillex",
@@ -58819,6 +59339,7 @@
       "taeyang",
       "takayuki_miyauchi",
       "takeuchi_mariya",
+      "theodora_(singer)",
       "thomas_bangalter",
       "till_lindemann",
       "tommy_johansson",
@@ -58840,6 +59361,7 @@
       "alex_jones",
       "aoshima_tatsuya",
       "arino_shin'ya",
+      "bill_cosby",
       "bob_ross",
       "charlie_kirk",
       "chris_hansen",
@@ -58998,6 +59520,7 @@
       "pol_pot",
       "jean-bedel_bokassa",
       "augusto_jose_ramon_pinochet_ugarte",
+      "salvador_allende",
       "sebastian_pinera",
       "pablo_escobar",
       "fidel_castro",
@@ -59063,6 +59586,7 @@
       "colonel_sanders",
       "eric_schmidt",
       "jeffrey_epstein",
+      "jensen_huang",
       "mark_zuckerberg",
       "sam_altman",
       "scott_k_oelkers",
@@ -59383,12 +59907,14 @@
       "tanabe_hironobu",
       "tomomichi_yasuo",
       "tosaki_keita",
+      "tsumura_akihide",
       "tsunoda_kouichi",
       "uchida_hiroyuki",
       "wada_ryuji",
       "watanabe_kunihiko",
       "yahagi_yoshito",
       "yano_takayuki",
+      "yasuda_shogo",
       "yokoyama_kazuo",
       "yokoyama_norihiro",
       "yokoyama_takeshi",
@@ -59398,6 +59924,7 @@
       "macklin_celebrini",
       "quinn_hughes",
       "sidney_crosby",
+      "wayne_gretzky",
       "mixed_martial_arts",
       "akebono_tarou",
       "mirko_filipovic",
@@ -59512,6 +60039,8 @@
       "yamano_tetsuya",
       "yamauchi_shinya",
       "zhou_guanyu",
+      "skateboarding",
+      "tony_hawk",
       "tennis",
       "matsuoka_shuuzou",
       "volleyball_(sport)",
@@ -59559,6 +60088,7 @@
       "manuel_xavier_rodriguez_erdoiza",
       "commodore_matthew_perry",
       "michael_wittmann",
+      "mike_vining",
       "miguel_hidalgo",
       "mutou_kaneyoshi",
       "nagumo_chuuichi",
@@ -60497,7 +61027,7 @@
       "avgn_dancing_dot_mov_(meme)",
       "basilisk_time",
       "brazil_dog_dance_(meme)",
-      "buri_hamachi",
+      "buri_hamachi_(meme)",
       "caipirinha_(meme)",
       "caipirinha_dears_dance_(meme)",
       "caramelldansen_(meme)",
@@ -61296,7 +61826,7 @@
       "guinness_(beer)",
       "champagne",
       "cocktail",
-      "blue_hawaii",
+      "blue_hawaii_(drink)",
       "caesar_(drink)",
       "cocktail_umbrella",
       "margarita",
@@ -61784,7 +62314,7 @@
       "shochuumimai",
       "thank_you",
       "tewoarao-!",
-      "trick_or_treat",
+      "trick_or_treat_(phrase)",
       "urameshiya",
       "a_(phrase)",
       "a_black_woman_is_speaking_(meme)",
@@ -61802,11 +62332,13 @@
       "daga_kotowaru",
       "desu",
       "dondake",
+      "don't_you_have_a_human_heart?_(meme)",
       "eat_sleep_x_repeat_(meme)",
       "ecchi_nano_wa_ikenai_to_omoimasu",
       "h_(letter)",
       "homu",
       "horosho",
+      "how'd_you_know_(jujutsu_kaisen)_(meme)",
       "i'm_stuff_(meme)",
       "i'm_such_a_fool",
       "i'm_wet!_(meme)",
@@ -61821,8 +62353,11 @@
       "if_lost_return_to_(meme)",
       "ippen_shinde_miru?",
       "is_that_so",
+      "it's_been_3000_years..._(meme)",
       "it's_not_you._sit_down",
       "it's_embarrassing_to_be_gossiped",
+      "it's_just_not_right!",
+      "it's_super_effective",
       "kashikoma!",
       "keep_this_a_secret_from_everyone_in_class",
       "koa_(phrase)",
@@ -61833,6 +62368,7 @@
       "myon_(phrase)",
       "my_red_flags_are_big_but_my_boobs_are_bigger_(meme)",
       "nanodesu_(phrase)",
+      "next_it's_your_turn_(meme)",
       "nipa~",
       "not_afraid_anymore",
       "nyanpassu~",
@@ -61847,7 +62383,9 @@
       "ryaku",
       "shitty_admiral_(phrase)",
       "snap_my_choker_(phrase)",
+      "thank_you_chainsaw_man_(meme)",
       "they're_not_panties",
+      "this_is_sparta_(meme)",
       "this_is_what_an_amazing_mom_looks_like_(meme)",
       "too_bad!_it_was_just_me!_(meme)",
       "tsuki_ni_kawatte_oshioki_yo",
@@ -62267,7 +62805,7 @@
       "swallowing",
       "tasting",
       "eavesdropping",
-      "elbowing",
+      "hitting_with_elbow",
       "drawing_on_another's_face",
       "facepaint",
       "fainting",
@@ -62754,6 +63292,8 @@
       "penis_reduction",
       "orientation_play",
       "josou_seme",
+      "drag_queen",
+      "drag_king",
       "femboy_hooters_(meme)",
       "boykisser",
       "genderswap",
@@ -63034,8 +63574,11 @@
       "ar_tonelico_iii",
       "arc_rise_fantasia",
       "arc_the_lad",
+      "arc_the_lad_i",
       "arc_the_lad_ii",
       "arc_the_lad_iii",
+      "arc_the_lad_twilight_of_the_spirits",
+      "arc_the_lad_generation",
       "arcturus",
       "atelier_(series)",
       "atelier_marie",
@@ -63059,7 +63602,7 @@
       "atelier_lise",
       "atelier_annie",
       "atelier_elkrone",
-      "atelier_ryza",
+      "atelier_ryza_(series)",
       "atelier_ryza_2",
       "atelier_sophie_2",
       "atelier_ryza_3",
@@ -63100,12 +63643,16 @@
       "diablo_2",
       "diablo_3",
       "diablo_4",
+      "digimon_adventure:_anode/cathode_tamer",
+      "digimon_adventure_02:_tag_tamers",
+      "digimon_story",
       "digimon_story:_sunburst_and_moonlight",
       "digimon_story:_lost_evolution",
       "digimon_story:_cyber_sleuth",
       "digimon_story:_cyber_sleuth_-_hacker's_memory",
       "digimon_story:_time_stranger",
       "digimon_world",
+      "digimon_world_2",
       "digimon_world_3",
       "digimon_world_-next_0rder-",
       "digimon_world_re:digitize",
@@ -63119,12 +63666,14 @@
       "makai_senki_disgaea_6",
       "makai_senki_disgaea_7",
       "drag-on_dragoon",
+      "drag-on_dragoon_1",
       "drag-on_dragoon_2",
       "drag-on_dragoon_3",
       "dragon_age",
       "dragon_age:_origins",
       "dragon_age_2",
       "dragon_age:_inquisition",
+      "dragon_age:_the_veilguard",
       "dragon's_crown",
       "dragon_quest",
       "dragon_quest_i",
@@ -63138,13 +63687,17 @@
       "dragon_quest_ix",
       "dragon_quest_x",
       "dragon_quest_xi",
+      "dragon_quest_xii",
       "dragon_quest_monsters",
       "eien_no_filena",
       "eiyuu_densetsu",
       "shiroki_majo",
       "akai_shizuku",
       "umi_no_oriuta",
-      "sora_no_kiseki",
+      "sora_no_kiseki_(series)",
+      "sora_no_kiseki_fc",
+      "sora_no_kiseki_sc",
+      "sora_no_kiseki_the_3rd",
       "zero_no_kiseki",
       "ao_no_kiseki",
       "sen_no_kiseki_(series)",
@@ -63159,6 +63712,10 @@
       "elden_ring",
       "end_of_eternity",
       "estpolis_denki",
+      "estpolis_denki_i",
+      "estpolis_denki_ii",
+      "estpolis:_the_lands_cursed_by_the_gods",
+      "estpolis_denki:_yomigaeru_densetsu",
       "eternal_arcadia",
       "everquest",
       "fallout",
@@ -63183,6 +63740,7 @@
       "dirge_of_cerberus:_final_fantasy_vii",
       "final_fantasy_vii_remake",
       "final_fantasy_vii_rebirth",
+      "final_fantasy_vii_revelation",
       "final_fantasy_viii",
       "final_fantasy_ix",
       "final_fantasy_x",
@@ -63235,13 +63793,19 @@
       "golden_sun",
       "golden_sun:_dark_dawn",
       "grandia",
+      "grandia_i",
       "grandia_ii",
       "grandia_iii",
+      "grandia:_parallel_trippers",
+      "grandia_online",
+      "grandia_xtreme",
       "grimgrimoire",
       "growlanser",
+      "growlanser_i",
       "growlanser_ii",
       "growlanser_iii",
       "growlanser_iv",
+      "growlanser_iv:_over_reloaded",
       "growlanser_v",
       "growlanser_vi",
       "infinite_undiscovery",
@@ -63255,16 +63819,15 @@
       "kingdom_hearts_birth_by_sleep",
       "kingdom_hearts_3d:_dream_drop_distance",
       "kingdom_hearts_iii",
+      "kingdom_hearts_iv",
       "la_pucelle_tactics",
       "langrisser",
       "langrisser_ii",
       "langrisser_iii",
       "langrisser_iv",
       "langrisser_v",
-      "the_legend_of_dragoon",
       "legaia_densetsu",
       "legaia_2",
-      "the_legend_of_xanadu",
       "lineage",
       "lineage_2",
       "live_a_live",
@@ -63375,6 +63938,7 @@
       "pokemon_legends:_arceus",
       "pokemon_scarlet_and_violet",
       "pokemon_legends:_z-a",
+      "pokemon_winds_and_waves",
       "pokemon_ranger_(series)",
       "pokemon_mystery_dungeon",
       "pokemon_colosseum",
@@ -63512,8 +64076,14 @@
       "tenchi_souzou",
       "tengai_makyou",
       "the_elder_scrolls",
+      "the_elder_scrolls:_arena",
+      "the_elder_scrolls_ii:_daggerfall",
+      "the_elder_scrolls_iii:_morrowind",
       "the_elder_scrolls_iv:_oblivion",
       "the_elder_scrolls_v:_skyrim",
+      "the_elder_scrolls_online",
+      "the_legend_of_dragoon",
+      "the_legend_of_xanadu",
       "the_surge",
       "the_witcher_(series)",
       "the_witcher_1",
@@ -64291,6 +64861,7 @@
       "paintshop_pro_(medium)",
       "paintstorm_studio_(medium)",
       "painttool_sai_(medium)",
+      "paper:_sketch_draw_and_create_(medium)",
       "pastela_(medium)",
       "photoscape_(medium)",
       "photoshop_(medium)",
@@ -64300,6 +64871,7 @@
       "realistic_paint_studio_(medium)",
       "rebelle_(medium)",
       "sketchable_(medium)",
+      "sony_sketch_(medium)",
       "tux_paint_(medium)",
       "wigglypaint_(medium)",
       "pixel_art",
@@ -64307,6 +64879,7 @@
       "dotpict_(medium)",
       "graphicsgale_(medium)",
       "pixilart_(medium)",
+      "resprite_(medium)",
       "oekaki",
       "paint_chat_(medium)",
       "chibipaint_(medium)",
@@ -64321,6 +64894,7 @@
       "animated",
       "adobe_animate_(medium)",
       "after_effects_(medium)",
+      "alight_motion_(medium)",
       "dragonbones_(medium)",
       "easytoon_(medium)",
       "emofuri",
@@ -64337,7 +64911,6 @@
       "tvpaint_(medium)",
       "actiondirector_(medium)",
       "adobe_premiere_(medium)",
-      "alight_motion_(medium)",
       "capcut_(medium)",
       "filmora_(medium)",
       "inshot_(medium)",
@@ -64346,6 +64919,7 @@
       "video_star_(medium)",
       "3d",
       "autodesk_3ds_max_(medium)",
+      "autodesk_arnold_(medium)",
       "blender_(medium)",
       "blockbench_(medium)",
       "bryce_(medium)",
@@ -64367,6 +64941,7 @@
       "source_filmmaker_(medium)",
       "unity_(medium)",
       "unreal_engine_(medium)",
+      "vroid_(medium)",
       "xnalara_(medium)",
       "zbrush_(medium)",
       "animal_jam_(medium)",
@@ -64393,7 +64968,6 @@
       "google_sketchup_(medium)",
       "imageready_(medium)",
       "paintschainer_(medium)",
-      "recolored_(medium)",
       "flash"
     ]
   },

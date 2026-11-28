@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/developer/assets/portal.css">
   <script src="/developer/assets/portal_view.js" defer></script>
   <script src="/developer/assets/portal.js" defer></script>
+  <script src="/admin/assets/echarts.min.js" defer></script>
   <script src="/admin/assets/admin.js" defer></script>
 </head>
 <body>
@@ -125,7 +126,7 @@
       </section>
     </section>
     <section id="keys" hidden>
-      <!-- KEY_WORKSPACE -->
+      {% if show_key_panel %}<div id="key-workspace">{% include "developer/key_panel.html" %}</div>{% endif %}
       <div id="key-disabled" class="panel"><h1>API Key</h1><p>API Key 功能当前关闭，请由维护者配置开放模式。</p></div>
     </section>
     <footer>累计事件、REST 观察窗口和 UI 性能采样按各自时间范围展示。<span>普通用户继续匿名使用标签搜索。</span></footer>

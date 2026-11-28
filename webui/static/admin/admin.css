@@ -1,4 +1,11 @@
 :root {
+  --chart-rejected:#896016;
+  --chart-client-error:#7161a8;
+  --chart-server-error:#b13d3d;
+  --chart-search:#2563a8;
+  --chart-related:#137c80;
+  --chart-artists:#7161a8;
+  --chart-health:#9aa9b9;
   color-scheme:light;
   --page:#f4f7fb;
   --surface:#fff;
@@ -31,9 +38,9 @@ summary:focus-visible,input:focus-visible,.table-scroll:focus-visible { outline:
 #diagnostic-details td:nth-child(3),#diagnostic-details td:nth-child(5),#performance-metrics td:first-child { white-space:normal; min-width:180px; max-width:300px; overflow-wrap:anywhere; text-align:left; }
 #counter-details td:nth-child(2) { text-align:left; font:12px Consolas,monospace; }
 #counter-details td:first-child,#timing-details td:first-child,#performance-metrics td:first-child { font-family:inherit; }
-.rejected-dot::before,.chart .endpoint-rejected { background:#896016; fill:#896016; }
-.client-error-dot::before,.chart .endpoint-client-error { background:#7161a8; fill:#7161a8; }
-.server-error-dot::before,.chart .endpoint-server-error { background:#b13d3d; fill:#b13d3d; }
+.rejected-dot::before { background:var(--chart-rejected); }
+.client-error-dot::before { background:var(--chart-client-error); }
+.server-error-dot::before { background:var(--chart-server-error); }
 ::selection { background:var(--blue-soft); color:var(--ink); }
 @media(max-width:700px) {
   .rest-toolbar#rest-diagnostics { display:block; }
@@ -53,10 +60,10 @@ summary:focus-visible,input:focus-visible,.table-scroll:focus-visible { outline:
 .rest-toolbar p { font-size:12px; }
 .chart-legend { display:flex; flex-wrap:wrap; gap:20px; font:12px Consolas,monospace; margin-bottom:10px; }
 .chart-legend span::before { content:""; display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:6px; }
-.search-dot::before,.chart .endpoint-search { background:#2563a8; fill:#2563a8; }
-.related-dot::before,.chart .endpoint-related { background:#137c80; fill:#137c80; }
-.artists-dot::before,.chart .endpoint-artists { background:#7161a8; fill:#7161a8; }
-.health-dot::before,.chart .endpoint-health { background:#9aa9b9; fill:#9aa9b9; }
+.search-dot::before { background:var(--chart-search); }
+.related-dot::before { background:var(--chart-related); }
+.artists-dot::before { background:var(--chart-artists); }
+.health-dot::before { background:var(--chart-health); }
 .rank-list>div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; margin:12px 0; font-size:12px; }
 .rank-list span { overflow-wrap:anywhere; }
 .rank-list strong { font-variant-numeric:tabular-nums; font-weight:500; }
@@ -358,29 +365,7 @@ main {
   min-height:80px;
   overflow:hidden;
 }
-.chart svg {
-  width:100%;
-  height:auto;
-  display:block;
-}
-.chart text {
-  fill:var(--muted);
-  font:11px "Segoe UI","Microsoft YaHei",sans-serif;
-}
-.chart rect {
-  fill:var(--blue);
-}
-.chart .gridline {
-  stroke:var(--line);
-  stroke-width:1;
-}
-.chart .trend-bar {
-  fill:var(--teal);
-}
-.chart .missing {
-  stroke:var(--line);
-  stroke-width:2;
-}
+.chart-plot { width:100%; }
 .chart-empty {
   padding:45px 12px;
   text-align:center;
@@ -395,11 +380,7 @@ main {
 }
 .telemetry-grid section { min-width:0; }
 .telemetry-grid h3 { font-weight:600; }
-.chart .series-line { fill:none; stroke-width:1.5; }
-.chart .series-0 { stroke:var(--blue); fill:var(--blue); }
-.chart .series-1 { stroke:var(--teal); fill:var(--teal); }
-.chart .series-line.series-0,.chart .series-line.series-1 { fill:none; }
-.series-label::before,.bucket-label::before {
+.bucket-label::before {
   content:"";
   display:inline-block;
   width:9px;
@@ -407,8 +388,6 @@ main {
   margin-right:6px;
   background:var(--series-color);
 }
-.series-0 { --series-color:var(--blue); }
-.series-1 { --series-color:var(--teal); }
 .distribution-legend {
   display:flex;
   flex-wrap:wrap;
@@ -427,7 +406,7 @@ main {
   font-size:12px;
 }
 .distribution-row span { color:var(--muted); font-variant-numeric:tabular-nums; }
-.distribution-row svg { width:100%; display:block; }
+.distribution-row>.distribution-plot { display:block; margin:0; }
 .bucket-0 { --series-color:#2563eb; fill:#2563eb; }
 .bucket-1 { --series-color:#38bdf8; fill:#38bdf8; }
 .bucket-2 { --series-color:#34d399; fill:#34d399; }

@@ -1186,9 +1186,11 @@ class DanbooruTagger:
         try:
             self.model = SentenceTransformer(self.model_path, device=self.device)
         except Exception as e:
-            print(f'[Engine] 指定路径加载失败，尝试重新解析: {e}')
-            self._set_startup_status('重新解析并加载语义模型…')
             fallback = resolve_model_path()
+            if fallback == self.model_path:
+                raise
+            print(f'[Engine] 模型加载失败，改用备用路径: {e}')
+            self._set_startup_status('从备用路径加载语义模型…')
             self.model = SentenceTransformer(fallback, device=self.device)
 
     def _read_csv_robust(self, path: str) -> pd.DataFrame:

@@ -184,6 +184,7 @@ async def restore_staged_storage(
     failures: dict[str, str] = {}
     persist: set[str] = set()
     warnings: list[str] = []
+    raw_values: dict[str, str | None] = {}
     keys = controller._local_storage_keys()
     try:
         manifest = await controller._prepare_local_storage_restore(unresolved)
@@ -204,7 +205,10 @@ async def restore_staged_storage(
             except Exception as exc:
                 failures[name] = str(exc) or type(exc).__name__
                 continue
-            controller._storage_raw_values[name] = raw
+            raw_values[name] = raw
+            # 工作区可能要等下一轮重试才能迁移。
+            if 'workspace' in unresolved and name in ('config', 'legacy'):
+                controller._storage_raw_values[name] = raw
     finally:
         controller._clear_local_storage_restore_cache()
 
@@ -212,7 +216,7 @@ async def restore_staged_storage(
         controller._storage_states['legacy'] = 'ready'
 
     if 'config' in unresolved and 'config' not in failures:
-        raw_config = controller._storage_raw_values.get('config')
+        raw_config = raw_values['config']
         config_dirty = 'config' in controller._storage_session_dirty
         try:
             cfg = json.loads(raw_config) if raw_config else {}
@@ -243,7 +247,7 @@ async def restore_staged_storage(
             controller._storage_states['config'] = 'ready'
 
     if 'workspace' in unresolved and 'workspace' not in failures:
-        raw_workspace = controller._storage_raw_values.get('workspace')
+        raw_workspace = raw_values['workspace']
         if not raw_workspace and any(
             controller._storage_states.get(name) != 'ready'
             for name in ('legacy', 'config')
@@ -293,12 +297,13 @@ async def restore_staged_storage(
                 if workspace_warnings:
                     persist.add('workspace')
                 controller._storage_states['workspace'] = 'ready'
+                controller._storage_raw_values.clear()
                 if raw_workspace:
                     controller._storage_states['legacy'] = 'ready'
                     failures.pop('legacy', None)
 
     if 'history' in unresolved and 'history' not in failures:
-        raw_history = controller._storage_raw_values.get('history')
+        raw_history = raw_values['history']
         history_prepared = bool(
             isinstance(manifest.get('history'), dict)
             and manifest['history'].get('prepared')
@@ -314,7 +319,7 @@ async def restore_staged_storage(
             else:
                 history, history_warnings = empty_history(), ['history_corrupt']
                 persist.add('history')
-        if 'history' not in failures:
+        else:
             if history_prepared:
                 if not await controller._backup_history_before_compaction():
                     failures['history'] = 'legacy history backup failed'
@@ -324,18 +329,18 @@ async def restore_staged_storage(
                         'history_workspace_queries_compacted',
                     ])
                     persist.add('history')
-            if 'history' not in failures:
-                if 'history' in controller._storage_session_dirty:
-                    history = merge_history(controller.search_history, history)
-                    persist.add('history')
-                controller.search_history = history
-                warnings.extend(history_warnings)
-                if history_warnings:
-                    persist.add('history')
-                controller._storage_states['history'] = 'ready'
+        if 'history' not in failures:
+            if 'history' in controller._storage_session_dirty:
+                history = merge_history(controller.search_history, history)
+                persist.add('history')
+            controller.search_history = history
+            warnings.extend(history_warnings)
+            if history_warnings:
+                persist.add('history')
+            controller._storage_states['history'] = 'ready'
 
     if 'favorites' in unresolved and 'favorites' not in failures:
-        raw_favorites = controller._storage_raw_values.get('favorites')
+        raw_favorites = raw_values['favorites']
         try:
             favorites, favorite_warnings = normalize_favorites(raw_favorites)
         except WorkspaceDataError as exc:
@@ -389,11 +394,7 @@ async def restore_with_retries(
         if not controller._client_connected():
             last_failures = {'connection': 'client is disconnected'}
             continue
-        controller._storage_restoring = True
-        try:
-            failures, persist, warnings = await controller._restore_staged_tags()
-        finally:
-            controller._storage_restoring = False
+        failures, persist, warnings = await controller._restore_staged_tags()
         persist_restored_storage(controller, persist)
         all_warnings.extend(warnings)
         last_failures = failures
@@ -450,7 +451,6 @@ def finish_storage_restore_task(
     was_cancelled: bool,
 ) -> bool:
     """清理当前任务，并告知页面层是否应在已连接时重新启动恢复。"""
-    controller._storage_restoring = False
     if controller._storage_restore_task is not current_task:
         return False
     controller._storage_restore_task = None

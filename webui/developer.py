@@ -3,14 +3,13 @@ from __future__ import annotations
 
 import json as json_module
 import secrets
-import re
-from html import escape
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 from pydantic import ValidationError
 from markdown_it import MarkdownIt
 
@@ -20,6 +19,10 @@ from core.admin_auth import AdminAuth, AdminConfig, HF_ISSUER, LoginRejected, FL
 from core.api_keys import ApplicationIn, TERMS_VERSION, get_key_service
 
 ASSETS = Path(__file__).parent / "static" / "developer"
+templates = Environment(
+    loader=FileSystemLoader(ASSETS.parent), autoescape=select_autoescape(), undefined=StrictUndefined
+)
+markdown = MarkdownIt("commonmark", {"html": False}).enable("table")
 COOKIE, FLOW = "ds_developer_session", "ds_developer_flow"
 HEADERS = {"Cache-Control": "no-store, private", "Pragma": "no-cache", "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow",
@@ -31,31 +34,24 @@ def response(data, status=200):
     return JSONResponse(data, status_code=status, headers=HEADERS)
 
 
-def render_key_page(read_only=False):
-    template = (ASSETS / "index.html").read_text(encoding="utf-8")
+def key_panel_context(read_only: bool = False, id_prefix: str = "") -> dict:
     copy = load_ui_text()["developer"]
-    markdown = MarkdownIt("commonmark", {"html": False}).enable("table")
-    replacements = {"read_only": "true" if read_only else "false",
-                    "form_disabled": "disabled" if read_only else "",
-                    "readonly_hidden": "" if read_only else "hidden"}
-    for name in ("rules", "terms"):
-        replacements[name + "_title"] = escape(copy[name + "_title"])
-        replacements[name + "_body"] = markdown.render(copy[name + "_markdown"])
-    return re.sub(r"\{\{(rules_title|rules_body|terms_title|terms_body|read_only|form_disabled|readonly_hidden)\}\}",
-                  lambda match: replacements[match[1]], template)
+    return {
+        "read_only": read_only,
+        "id_prefix": id_prefix,
+        "rules_title": copy["rules_title"],
+        "rules_body": markdown.render(copy["rules_markdown"]),
+        "terms_title": copy["terms_title"],
+        "terms_body": markdown.render(copy["terms_markdown"]),
+    }
+
+
+def render_key_page(read_only: bool = False) -> str:
+    return templates.get_template("developer/index.html").render(**key_panel_context(read_only))
 
 
 def key_page(read_only=False):
     return HTMLResponse(render_key_page(read_only), headers=HEADERS)
-
-
-def embedded_key_panel():
-    html = render_key_page()
-    body = html.split("<main>", 1)[1].split("</main>", 1)[0]
-    body = re.sub(r"<header\b[^>]*>.*?</header>|<footer\b[^>]*>.*?</footer>", "", body, flags=re.S)
-    body = re.sub(r'id="([^"]+)"', lambda m: 'id="key-' + m[1] + '"', body)
-    body = re.sub(r'(aria-controls|aria-labelledby)="([^"]+)"', lambda m: m[1] + '="key-' + m[2] + '"', body)
-    return '<div id="key-workspace">' + body + '</div>'
 
 
 def static(name):

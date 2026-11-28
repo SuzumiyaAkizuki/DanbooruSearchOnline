@@ -25,7 +25,8 @@ import json
 import time
 from collections import Counter
 from datetime import datetime, timezone, timedelta, date
-from typing import Optional
+
+from core.metric_sync import MetricSync
 
 from platform_utils import get_counter_cfg, read_bytes, upload_bytes, CounterConfig
 
@@ -59,17 +60,10 @@ _memory_history: list[dict] = []   # [{"date": "YYYY-MM-DD", "total": int}, ...]
 MAX_HISTORY_DAYS = 180
 
 _last_sync: float = 0.0
-_sync_lock: Optional[asyncio.Lock] = None
+_sync = MetricSync()
 
 SYNC_INTERVAL = 1800       # 每 30 分钟同步一次
 SYNC_THRESHOLD = 500       # 或各项增量之和达到 200 次时同步
-
-
-def _get_sync_lock() -> asyncio.Lock:
-    global _sync_lock
-    if _sync_lock is None:
-        _sync_lock = asyncio.Lock()
-    return _sync_lock
 
 
 # ── 历史快照工具 ──────────────────────────────────────────────────────────────
@@ -230,67 +224,69 @@ def _sync_remote_task(
 
 # ── 后台同步协程 ──────────────────────────────────────────────────────────────
 
-async def _perform_sync():
+async def _perform_sync() -> None:
+    await _sync.run(_sync_pending)
+
+
+async def _sync_pending() -> None:
     global _dirty_count, _dirty_visits, _dirty_copies, _dirty_mcp, _dirty_successes
     global _dirty_keywords, _dirty_bad_cases, _last_sync
     global _memory_count, _memory_visits, _memory_copies, _memory_mcp, _memory_successes
     global _memory_keywords, _memory_bad_cases, _memory_history
 
-    lock = _get_sync_lock()
-    if lock.locked():
+    has_dirty = (
+        _dirty_count + _dirty_visits + _dirty_copies + _dirty_mcp + _dirty_successes
+        + len(_dirty_keywords) + len(_dirty_bad_cases)
+    ) > 0
+    if not has_dirty:
         return
 
-    async with lock:
-        has_dirty = (
-            _dirty_count + _dirty_visits + _dirty_copies + _dirty_mcp + _dirty_successes
-            + len(_dirty_keywords) + len(_dirty_bad_cases)
-        ) > 0
-        if not has_dirty:
-            return
+    c_adds, v_adds, cp_adds, m_adds, s_adds = (
+        _dirty_count, _dirty_visits, _dirty_copies, _dirty_mcp, _dirty_successes
+    )
+    k_adds  = dict(_dirty_keywords)
+    bc_adds = list(_dirty_bad_cases)
+    history_snapshot = list(_memory_history)
 
-        c_adds, v_adds, cp_adds, m_adds, s_adds = (
-            _dirty_count, _dirty_visits, _dirty_copies, _dirty_mcp, _dirty_successes
-        )
-        k_adds  = dict(_dirty_keywords)
-        bc_adds = list(_dirty_bad_cases)
-        history_snapshot = list(_memory_history)
+    _dirty_count     = 0
+    _dirty_visits    = 0
+    _dirty_copies    = 0
+    _dirty_mcp       = 0
+    _dirty_successes = 0
+    _dirty_keywords.clear()
+    _dirty_bad_cases.clear()
 
-        _dirty_count     = 0
-        _dirty_visits    = 0
-        _dirty_copies    = 0
-        _dirty_mcp       = 0
-        _dirty_successes = 0
-        _dirty_keywords.clear()
-        _dirty_bad_cases.clear()
-
-        loop = asyncio.get_running_loop()
-        result = await loop.run_in_executor(
-            None, _sync_remote_task,
+    try:
+        result = await asyncio.to_thread(
+            _sync_remote_task,
             c_adds, v_adds, cp_adds, m_adds, s_adds, k_adds, bc_adds, history_snapshot,
         )
         success, l_total, l_visits, l_copies, l_mcp, l_successes, l_keywords, l_bad_cases, l_history = result
+    except Exception as exc:
+        print(f'[Counter] 同步任务异常，已保留待写入增量: {type(exc).__name__}', flush=True)
+        success = False
 
-        if success:
-            _last_sync = time.time()
-            _memory_count     = max(_memory_count,     l_total)
-            _memory_visits    = max(_memory_visits,    l_visits)
-            _memory_copies    = max(_memory_copies,    l_copies)
-            _memory_mcp       = max(_memory_mcp,       l_mcp)
-            _memory_successes = max(_memory_successes, l_successes)
-            _memory_keywords.clear()
-            _memory_keywords.update(l_keywords)
-            _memory_bad_cases.clear()
-            _memory_bad_cases.extend(l_bad_cases)
-            _memory_history.clear()
-            _memory_history.extend(l_history)
-        else:
-            _dirty_count     += c_adds
-            _dirty_visits    += v_adds
-            _dirty_copies    += cp_adds
-            _dirty_mcp       += m_adds
-            _dirty_successes += s_adds
-            _dirty_keywords.update(k_adds)
-            _dirty_bad_cases.extend(bc_adds)
+    if success:
+        _last_sync = time.time()
+        _memory_count     = max(_memory_count,     l_total)
+        _memory_visits    = max(_memory_visits,    l_visits)
+        _memory_copies    = max(_memory_copies,    l_copies)
+        _memory_mcp       = max(_memory_mcp,       l_mcp)
+        _memory_successes = max(_memory_successes, l_successes)
+        _memory_keywords.clear()
+        _memory_keywords.update(l_keywords)
+        _memory_bad_cases.clear()
+        _memory_bad_cases.extend(l_bad_cases)
+        _memory_history.clear()
+        _memory_history.extend(l_history)
+    else:
+        _dirty_count     += c_adds
+        _dirty_visits    += v_adds
+        _dirty_copies    += cp_adds
+        _dirty_mcp       += m_adds
+        _dirty_successes += s_adds
+        _dirty_keywords.update(k_adds)
+        _dirty_bad_cases.extend(bc_adds)
 
 
 # ── 公共 API ──────────────────────────────────────────────────────────────────
@@ -331,7 +327,7 @@ def _check_sync():
         _dirty_count + _dirty_visits + _dirty_copies + _dirty_mcp + _dirty_successes
         + len(_dirty_keywords) + len(_dirty_bad_cases)
     ) >= SYNC_THRESHOLD:
-        asyncio.create_task(_perform_sync())
+        _sync.schedule(_sync_pending)
 
 
 async def increment() -> int:
@@ -428,4 +424,4 @@ def get_history() -> list[dict]:
     return list(_memory_history)
 
 async def force_sync():
-    await _perform_sync()
+    await _sync.run(_sync_pending, wait=True)

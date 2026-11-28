@@ -35,11 +35,8 @@ from core.workspace import (
     WorkspaceDataError,
     build_backup,
     dump_collection,
-    empty_favorites,
-    empty_history,
     favorite_from_workspace,
     merge_favorite_into_workspace,
-    new_workspace,
     normalize_backup,
     normalize_favorites,
     replace_with_favorite,
@@ -275,7 +272,6 @@ class DanbooruSearchUI:
     _group_render_limits = StateField('group_render_limits')
     _group_expanded_names = StateField('group_expanded_names')
     _group_scroll_positions = StateField('group_scroll_positions')
-    _group_render_key = StateField('group_render_key')
     _group_candidate_sources = StateField('group_candidate_sources')
     _artist_rec_rows = StateField('artist_rec_rows')
     _artist_rec_results = StateField('artist_rec_results')
@@ -308,42 +304,18 @@ class DanbooruSearchUI:
         self._telemetry_last_query = ''
         self._telemetry_last_search_at = 0.0
 
-        self.full_table_data: list[dict] = []
-        self.current_segments: list[str] = []   # 从句级原始片段，用于区分 chip 颜色
-        self.current_keywords: list[str] = []
-        self.current_cached_queries: set[str] = set()
-        self.current_filter_keyword: str = 'ALL'  # 当前选中的分词筛选 keyword（NSFW 切换时复用）
-        self.current_query_str: str = ""
-        self.full_tags_str: str = ""
-        self.full_tags_str_sfw: str = ""
-
         self.result_table = None           # 左栏表格
         self.related_list_container = None  # 右栏关联推荐列表
         self.group_expansion_container = None  # 左栏 Group 同类扩展（表格下方）
         self.artist_rec_pagination = None
         self.related_pagination = None
         self.client = None
-        self._group_render_limits: dict[str, int] = {}
-        self._group_expanded_names: set[str] = set()
-        self._group_scroll_positions: dict[str, int] = {}
-        self._group_render_key: tuple[str, ...] = ()
         self.results_section = None        # 整个结果区域（搜索前隐藏）
         self.coverage_container = None
         self.selection_count_label = None
         self.selected_display = None       # 已废弃 textarea，保留兼容
         self.selected_chips_container = None  # 已选标签 chip 容器
         self.prompt_pending_container = None
-        self.current_related: list = []
-        self.chip_extra_selected: set = set()
-        self._selected_order: list[str] = []
-        self._rendered_selected_chip_tags: set[str] = set()
-        self.workspace_state: dict = new_workspace()
-        self.search_history: dict = empty_history()
-        self.favorites: dict = empty_favorites()
-        self._undo_stack: list[dict] = []
-        self._redo_stack: list[dict] = []
-        self._pending_selection_meta: dict[str, dict[str, str]] = {}
-        self._workspace_artist_tags: set[str] = set()
         self.undo_btn = None
         self.redo_btn = None
         self.history_count_label = None
@@ -351,24 +323,13 @@ class DanbooruSearchUI:
         self._workspace_storage_listener_installed = False
         # 选择刷新只保留最新快照；运行中的线程不取消，完成后丢弃过期结果。
         self._recommendation_task = None  # type: asyncio.Task | None
-        self._pending_recommendation_request = None
-        self._recommendation_generation = 0
         self._workspace_save_task = None  # type: asyncio.Task | None
         self._coverage_render_task = None  # type: asyncio.Task | None
         self._storage_restore_task = None  # type: asyncio.Task | None
         self._storage_restore_started = False
         self._storage_restore_abandoned = False
-        self._storage_restoring = False
         self._storage_failure_notified = False
-        self._storage_states = {name: 'pending' for name in _LOCAL_STORAGE_NAMES}
-        self._storage_session_dirty: set[str] = set()
-        self._storage_applying: set[str] = set()
-        self._storage_raw_values: dict[str, str | None] = {}
 
-        # tag -> prompt 权重，范围 [0.1, 1.9]，默认 1.0
-        self.tag_weights: dict[str, float] = {}
-        # 复制格式：'sdxl'、'nai' 或 'anima'
-        self.prompt_format: str = 'sdxl'
         self.format_toggle_btn = None
 
         self.init_banner = None
@@ -388,9 +349,6 @@ class DanbooruSearchUI:
         self.search_startup_tooltip = None
         self._search_waiting_for_startup = True
 
-        self.selected_layers = {'英文': True, '中文扩展词': True, '释义': True, '中文核心词': True, 'artist': True}
-        self.selected_cats = {'General': True, 'Copyright': True, 'Character': True}
-
         self.bad_case_btn = None
 
         self.announcement_banner = None
@@ -405,10 +363,6 @@ class DanbooruSearchUI:
 
         # 关联推荐的 checkbox 引用
         self._related_checkboxes: dict[str, ui.checkbox] = {}
-        self._related_results: list = []
-        self._related_show_nsfw = True
-        self._related_page = 1
-        self._related_page_count = 0
         self._related_page_label = None
         self._related_prev_button = None
         self._related_next_button = None
@@ -416,23 +370,9 @@ class DanbooruSearchUI:
         self._group_checkboxes: dict[str, ui.checkbox] = {}
         # 推荐画师的 checkbox 引用
         self._artist_rec_checkboxes: dict[str, ui.checkbox] = {}
-        self._artist_rec_rows: list = []
-        self._artist_rec_results: list = []
-        self._artist_rec_top_tags: dict[str, list[str]] = {}
-        self._artist_rec_show_nsfw = True
-        self._artist_rec_sources: dict[str, str] = {}
-        self._group_candidate_sources: dict[str, str] = {}
-        self._artist_rec_page = 1
-        self._artist_rec_page_count = 0
         self._artist_rec_page_label = None
         self._artist_rec_prev_button = None
         self._artist_rec_next_button = None
-        # 当前推荐画师的标签名集合（用于 Anima 模式复制时加 @ 前缀）
-        self._current_artist_rec_tags: set[str] = set()
-        self._artist_result_tags: set[str] = set()
-        self._last_recommendation_seed_tags: list[str] = []
-        self._last_recommendation_show_nsfw = None
-
         # 高级选项中各层/类型的 checkbox 引用，用于 restore 时同步控件状态
         self._layer_checkboxes: dict[str, ui.checkbox] = {}
         self._cat_checkboxes: dict[str, ui.checkbox] = {}
@@ -1462,6 +1402,7 @@ class DanbooruSearchUI:
     def _abandon_storage_restore(self):
         self._storage_restore_abandoned = True
         self._pause_storage_restore()
+        self._storage_raw_values.clear()
         render_storage_loading(self, 'dismissed')
 
     def _pause_storage_restore(self):
@@ -1755,18 +1696,12 @@ class DanbooruSearchUI:
             if self.bad_case_btn is not None:
                 self.bad_case_btn.enable()
 
-        except RuntimeError as e:
-            if 'deleted' in str(e).lower() or 'client' in str(e).lower():
-                return
-            try:
-                ui.notify(f'错误: {str(e)}', type='negative')
-            except RuntimeError:
-                pass
         except Exception as e:
-            try:
-                ui.notify(f'错误: {str(e)}', type='negative')
-            except RuntimeError:
-                pass
+            if self._client_connected():
+                try:
+                    ui.notify(f'错误: {e}', type='negative')
+                except RuntimeError:
+                    pass
         finally:
             try:
                 self.search_btn.enable()
@@ -2069,9 +2004,7 @@ class DanbooruSearchUI:
                             return
                         if request['generation'] != self._recommendation_generation:
                             return
-                        self._render_group_expansion(
-                            result['groups'], selected_tags, show_nsfw,
-                        )
+                        self._render_group_expansion(result['groups'])
                     elif self.group_expansion_container is not None:
                         clear_group_expansion(self)
                         with self.group_expansion_container:
@@ -2111,8 +2044,8 @@ class DanbooruSearchUI:
     def _render_artist_rec(self, artist_results, top_tags=None, show_nsfw: bool = True):
         """保存推荐快照，并仅渲染当前画师页。"""
         render_artist_recommendations(self, artist_results, top_tags, show_nsfw)
-    def _render_group_expansion(self, group_data: list, selected_tags: list[str], show_nsfw: bool):
-        render_group_expansion(self, group_data, selected_tags, show_nsfw)
+    def _render_group_expansion(self, group_data: list):
+        render_group_expansion(self, group_data)
 
     def _on_group_expansion_change(self, group_name: str, event):
         value = getattr(event, 'args', None)
@@ -2173,14 +2106,7 @@ class DanbooruSearchUI:
             return
         client.run_javascript(_scroll_state_restore_script(self._group_scroll_positions), timeout=1.0)
 
-    async def _load_more_group_tags(
-        self,
-        group_name: str,
-        total: int,
-        group_data: list,
-        selected_tags: list[str],
-        show_nsfw: bool,
-    ):
+    async def _load_more_group_tags(self, group_name: str):
         view = getattr(self, '_group_views', {}).get(group_name)
         generation = self._recommendation_generation
         await self._capture_group_scroll_positions(anchor_bottom=True)

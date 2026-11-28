@@ -2,33 +2,33 @@
 from __future__ import annotations
 
 import asyncio
-import math
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
-LIMITS = (100, 250, 500, 1000, 2000, 5000, 10000, 30000, 60000, 120000)
+from core.latency import BUCKET_LABELS, LIMITS_MS, OVERFLOW_KEY, summarize_latency
+
+
 CST = timezone(timedelta(hours=8))
+_SLOW_BUCKETS = tuple(f"le_{limit}" for limit in LIMITS_MS if limit > 5_000) + (OVERFLOW_KEY,)
+_GROUP_LIMITS = (250, 1_000, 5_000, 30_000, LIMITS_MS[-1])
+_LATENCY_GROUPS = [
+    (
+        f"{lower / 1000:g}–{upper / 1000:g} s" if lower else f"≤ {upper} ms",
+        [index for index, limit in enumerate(LIMITS_MS) if lower < limit <= upper],
+    )
+    for lower, upper in zip((0, *_GROUP_LIMITS[:-1]), _GROUP_LIMITS)
+] + [(f"> {LIMITS_MS[-1] / 1000:g} s", [len(LIMITS_MS)])]
+
+
 def timing_summary(raw: dict) -> dict:
-    count = int(raw.get("count", 0))
     buckets = raw.get("buckets", {})
-    cumulative = 0
-    p95 = None
-    overflow = False
-    complete = bool(count and sum(buckets.values()) == count)
-    if complete:
-        for limit in LIMITS:
-            cumulative += int(buckets.get(f"le_{limit}", 0))
-            if cumulative >= math.ceil(count * .95):
-                p95 = limit
-                break
-        if p95 is None and int(buckets.get("gt_120000", 0)):
-            p95, overflow = 120000, True
-    return {"count": count, "average_ms": round(raw.get("sum_ms", 0) / count, 1) if count else None,
-            "p95_ms": p95, "p95_overflow": overflow,
-            "distribution_available": complete,
-            "buckets": [{"label": f"{previous / 1000:g}–{n / 1000:g} s", "count": int(buckets.get(f"le_{n}", 0))}
-                        for previous, n in zip((0, *LIMITS[:-1]), LIMITS)]
-                       + [{"label": "> 120 s", "count": int(buckets.get("gt_120000", 0))}]}
+    return {
+        **summarize_latency(raw),
+        "buckets": [
+            {"label": label, "count": int(buckets.get(key, 0))}
+            for key, label in BUCKET_LABELS.items()
+        ],
+    }
 
 
 def summarize_window(rows: list[dict], now: datetime, hours: int) -> dict:
@@ -94,7 +94,8 @@ def summarize_window(rows: list[dict], now: datetime, hours: int) -> dict:
                                                           "outcome_reasons": {}, "peak_in_flight": None, "peak_per_minute": None})})
         cursor += timedelta(hours=1)
     total = sum(statuses.values())
-    slow = sum(sum(raw["buckets"][bucket] for bucket in ("le_10000", "le_30000", "le_60000", "le_120000", "gt_120000")) for raw in endpoints.values())
+    slow_counts = {name: sum(raw["buckets"][key] for key in _SLOW_BUCKETS) for name, raw in endpoints.items()}
+    slow = sum(slow_counts.values())
     return {
         "requested_hours": hours, "count": total, "observed_hours": len(hourly),
         "cutoff_hour": cutoff.strftime("%Y-%m-%dT%H:00"),
@@ -113,7 +114,7 @@ def summarize_window(rows: list[dict], now: datetime, hours: int) -> dict:
                        "status_codes": dict(raw["status_codes"]),
                        "outcome_reasons": dict(raw["outcome_reasons"]),
                        "success_latency": timing_summary(successful[name]),
-                       "slow_percent": round(100 * sum(raw["buckets"][bucket] for bucket in ("le_10000", "le_30000", "le_60000", "le_120000", "gt_120000")) / raw["count"], 2) if raw["count"] else None}
+                       "slow_percent": round(100 * slow_counts[name] / raw["count"], 2) if raw["count"] else None}
                       for name, raw in sorted(endpoints.items())],
     }
 
@@ -172,6 +173,8 @@ def build_dashboard(telemetry: dict, attribution: dict, now: datetime | None = N
     ui_search = counters.get("ui_search", 0)
     attempts = counters.get("engine_cold_start_attempt", 0)
     return {
+        "latency_bucket_labels": BUCKET_LABELS,
+        "latency_bucket_groups": _LATENCY_GROUPS,
         "generated_at": now.isoformat(timespec="seconds"),
         "telemetry_since": telemetry.get("enabled_at"),
         "telemetry_updated_at": telemetry.get("updated_at"),

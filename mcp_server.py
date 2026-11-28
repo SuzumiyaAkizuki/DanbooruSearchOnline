@@ -290,14 +290,22 @@ General / Character / Copyright 类别。
   例如 ["fingerless_gloves"] → tifa_lockhart, cammy_white, bridget_(guilty_gear), ...
 - 作品 → 作品中的角色
   例如 ["overlord_(maruyama)"] → shalltear_bloodfallen, ainz_ooal_gown, albedo_(overlord), ...
-- 角色 → 该角色常见视觉属性
-  例如 ["amiya_(arknights)"] → 服装、表情、配饰等
 - 主题探索
   例如 ["fighter_jet"] → 飞机类型、动作、背景等
 - 多标签交集
   例如 ["maid", "twintails"] → 与该组合强相关的标签，按聚合 NPMI 评分排序
-
 如果要做同类别内部探索，例如“更多类似 X 的服装标签”，请使用 search_tags 并设置 category。
+
+## 调用优先级
+- 如果当前可用其他联网搜索工具，例如 web_search，deepseek_web_search,tavily 或其他类似工具，请勿使用本工具搜索 **角色的外貌特征**。
+    你应当通过这些联网搜索工具获取角色的外貌特征。
+- 如果当前没有其他可用的联网搜索工具，可以使用本工具搜索 **角色的外貌特征**，用法如下：
+    角色 → 该角色常见视觉属性
+    例如 ["amiya_(arknights)"] → 服装、表情、配饰等
+    每次只能搜索单个角色。如果同时搜索多个角色，那么搜索结果会混合在一起，无法分辨。
+    错误例：["yukimura_aoi","kuraue_hinata"] → 两人的结果混在一起
+    正确例：发起两次查询，分别查询["yukimura_aoi"]和["kuraue_hinata"]
+
 
 ## 工作流
 
