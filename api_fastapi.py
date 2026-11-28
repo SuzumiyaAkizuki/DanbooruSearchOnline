@@ -59,7 +59,7 @@ CategoryName = Literal['General', 'Artist', 'Copyright', 'Character', 'Meta']
 GroupMode = Literal['off', 'expand', 'diverse']
 
 API_KEY_NOTICE = (
-    "即将上线 API Key 与限流政策，当前尚未生效，申请入口及生效时间将另行公告。"
+    "API Key 与限流政策已生效。"
     "每把 Key 默认 3000 点/日，各 Key 独立；并发繁忙时排队等待。"
     "无 Key 调用共享 15000 点/日的试用池，并发繁忙时排队等待。"
     "search/related/artists/health 每次分别消耗 3/2/1/0 点，每日北京时间 00:00 重置。"
