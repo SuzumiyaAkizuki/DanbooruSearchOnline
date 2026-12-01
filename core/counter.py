@@ -48,13 +48,8 @@ _dirty_mcp: int = 0
 _memory_successes: int = 0
 _dirty_successes: int = 0
 
-_memory_keywords: Counter = Counter()
 _dirty_keywords: Counter = Counter()
 MAX_KEYWORDS_LIMIT = 200
-
-_memory_bad_cases: list[dict] = []
-_dirty_bad_cases: list[dict] = []
-MAX_BAD_CASES = 50
 
 _memory_history: list[dict] = []   # [{"date": "YYYY-MM-DD", "total": int}, ...]
 MAX_HISTORY_DAYS = 180
@@ -144,8 +139,9 @@ def _parse_remote_data(raw: bytes | None) -> tuple[int, int, int, int, int, dict
         raise CounterDataError('count.json 数据格式无效') from exc
 
 
-def _read_remote() -> tuple[int, int, int, int, int, dict, list, list]:
-    return _parse_remote_data(read_bytes(_COUNTER_FILE, get_counter_cfg()))
+def _read_remote() -> tuple[int, int, int, int, int, list]:
+    total, visits, copies, mcp, successes, _, _, history = _parse_remote_data(read_bytes(_COUNTER_FILE, get_counter_cfg()))
+    return total, visits, copies, mcp, successes, history
 
 
 def _sync_remote_task(
@@ -155,12 +151,11 @@ def _sync_remote_task(
     adds_mcp: int,
     adds_successes: int,
     adds_keywords: dict,
-    adds_bad_cases: list,
     memory_history_snapshot: list,
-) -> tuple[bool, int, int, int, int, int, dict, list, list]:
+) -> tuple[int, int, int, int, int, list] | None:
     cfg: CounterConfig = get_counter_cfg()
     if not cfg.available:
-        return False, 0, 0, 0, 0, 0, {}, [], []
+        return None
 
     try:
         raw = read_bytes(_COUNTER_FILE, cfg)
@@ -169,7 +164,7 @@ def _sync_remote_task(
         )
     except Exception as e:
         print(f'[Counter] 远端数据不可合并，中止本次同步以保护数据: {type(e).__name__}')
-        return False, 0, 0, 0, 0, 0, {}, [], []
+        return None
 
     n_total     = r_total     + adds_count
     n_visits    = r_visits    + adds_visits
@@ -182,8 +177,6 @@ def _sync_remote_task(
         merged_keywords[word] += count
     top_keywords = dict(merged_keywords.most_common(MAX_KEYWORDS_LIMIT))
 
-    merged_bad_cases = (adds_bad_cases + r_bad_cases)[:MAX_BAD_CASES]
-
     n_history = _merge_history(r_history, n_total, memory=memory_history_snapshot)
 
     content = json.dumps({
@@ -193,39 +186,30 @@ def _sync_remote_task(
         'mcp':          n_mcp,
         'successes':    n_successes,
         'hot_keywords': top_keywords,
-        'bad_cases':    merged_bad_cases,
+        'bad_cases':    r_bad_cases,
         'history':      n_history,
     }, ensure_ascii=False, indent=2).encode('utf-8')
 
-    commit_msg = (
-        f'Sync: 搜索:{n_total} | MCP:{n_mcp} | 成功:{n_successes} | '
-        f'复制:{n_copies} | 访问:{n_visits} | bad_cases:{len(merged_bad_cases)}'
-    )
-
-    ok = upload_bytes(content, _COUNTER_FILE, cfg, commit_msg, retries=3, retry_delay=1.0)
+    ok = upload_bytes(content, _COUNTER_FILE, cfg, retries=3, retry_delay=1.0)
     if ok:
         print(
             f'[Counter] 同步成功！搜索:{n_total}, MCP:{n_mcp}, 成功交互:{n_successes}, '
-            f'复制:{n_copies}, bad_cases:{len(merged_bad_cases)}'
+            f'复制:{n_copies}, bad_cases:{len(r_bad_cases)}'
         )
-        return True, n_total, n_visits, n_copies, n_mcp, n_successes, top_keywords, merged_bad_cases, n_history
+        return n_total, n_visits, n_copies, n_mcp, n_successes, n_history
 
-    return False, 0, 0, 0, 0, 0, {}, [], []
+    return None
 
 
 # ── 后台同步协程 ──────────────────────────────────────────────────────────────
 
-async def _perform_sync() -> None:
-    await _sync.run(_sync_pending)
-
-
 async def _sync_pending() -> None:
     global _dirty_count, _dirty_visits, _dirty_copies, _dirty_mcp, _dirty_successes
-    global _dirty_keywords, _dirty_bad_cases, _last_sync
+    global _dirty_keywords, _last_sync
 
     has_dirty = (
         _dirty_count + _dirty_visits + _dirty_copies + _dirty_mcp + _dirty_successes
-        + len(_dirty_keywords) + len(_dirty_bad_cases)
+        + len(_dirty_keywords)
     ) > 0
     if not has_dirty:
         return
@@ -234,7 +218,6 @@ async def _sync_pending() -> None:
         _dirty_count, _dirty_visits, _dirty_copies, _dirty_mcp, _dirty_successes
     )
     k_adds  = dict(_dirty_keywords)
-    bc_adds = list(_dirty_bad_cases)
     history_snapshot = list(_memory_history)
 
     _dirty_count     = 0
@@ -243,21 +226,19 @@ async def _sync_pending() -> None:
     _dirty_mcp       = 0
     _dirty_successes = 0
     _dirty_keywords.clear()
-    _dirty_bad_cases.clear()
 
     try:
         result = await asyncio.to_thread(
             _sync_remote_task,
-            c_adds, v_adds, cp_adds, m_adds, s_adds, k_adds, bc_adds, history_snapshot,
+            c_adds, v_adds, cp_adds, m_adds, s_adds, k_adds, history_snapshot,
         )
-        success, l_total, l_visits, l_copies, l_mcp, l_successes, l_keywords, l_bad_cases, l_history = result
     except Exception as exc:
         print(f'[Counter] 同步任务异常，已保留待写入增量: {type(exc).__name__}', flush=True)
-        success = False
+        result = None
 
-    if success:
+    if result is not None:
         _last_sync = time.time()
-        _apply_remote_snapshot(l_total, l_visits, l_copies, l_mcp, l_successes, l_keywords, l_bad_cases, l_history)
+        _apply_remote_snapshot(*result)
     else:
         _dirty_count     += c_adds
         _dirty_visits    += v_adds
@@ -265,22 +246,17 @@ async def _sync_pending() -> None:
         _dirty_mcp       += m_adds
         _dirty_successes += s_adds
         _dirty_keywords.update(k_adds)
-        _dirty_bad_cases.extend(bc_adds)
 
 
 # ── 公共 API ──────────────────────────────────────────────────────────────────
 
-def _apply_remote_snapshot(total, visits, copies, mcp, successes, keywords, bad_cases, history):
+def _apply_remote_snapshot(total, visits, copies, mcp, successes, history):
     global _memory_count, _memory_visits, _memory_copies, _memory_mcp, _memory_successes
     _memory_count = max(_memory_count, total + _dirty_count)
     _memory_visits = max(_memory_visits, visits + _dirty_visits)
     _memory_copies = max(_memory_copies, copies + _dirty_copies)
     _memory_mcp = max(_memory_mcp, mcp + _dirty_mcp)
     _memory_successes = max(_memory_successes, successes + _dirty_successes)
-    _memory_keywords.clear()
-    _memory_keywords.update(keywords)
-    _memory_keywords.update(_dirty_keywords)
-    _memory_bad_cases[:] = (_dirty_bad_cases + bad_cases)[:MAX_BAD_CASES]
     _memory_history[:] = history
 
 
@@ -313,7 +289,7 @@ def _check_sync():
         return
     if (time.time() - _last_sync > SYNC_INTERVAL) or (
         _dirty_count + _dirty_visits + _dirty_copies + _dirty_mcp + _dirty_successes
-        + len(_dirty_keywords) + len(_dirty_bad_cases)
+        + len(_dirty_keywords)
     ) >= SYNC_THRESHOLD:
         _sync.schedule(_sync_pending)
 
@@ -349,67 +325,13 @@ async def increment_success() -> int:
     return _memory_successes
 
 async def add_keywords(words: list[str]):
-    global _dirty_keywords, _memory_keywords
     valid_words = [w for w in words if len(w) > 1 and w not in {'一个', '的', '在', '了', '是', '有'}]
     for word in valid_words:
-        _memory_keywords[word] += 1
         _dirty_keywords[word] += 1
     _check_sync()
 
-async def add_bad_case(
-    query: str,
-    platform: str = '',
-    settings: dict | None = None,
-    feedback_type: str = 'search_bad_case',
-    detail: str = '',
-    tag: str = '',
-    current_cn_name: str = '',
-    suggested_cn_name: str = '',
-    category: str = '',
-) -> None:
-    global _dirty_bad_cases, _memory_bad_cases
-    entry = {
-        'type': feedback_type,
-        'q': query,
-        't': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-    }
-    optional_fields = {
-        'detail': detail,
-        'tag': tag,
-        'current_cn_name': current_cn_name,
-        'suggested_cn_name': suggested_cn_name,
-        'category': category,
-    }
-    for key, value in optional_fields.items():
-        if value:
-            entry[key] = value
-    if platform:
-        entry['platform'] = platform
-    if settings:
-        entry['settings'] = settings
-    print(f'[Counter] bad_case 上报: {json.dumps(entry, ensure_ascii=False)}')
-    _memory_bad_cases.insert(0, entry)
-    if len(_memory_bad_cases) > MAX_BAD_CASES:
-        _memory_bad_cases[:] = _memory_bad_cases[:MAX_BAD_CASES]
-    _dirty_bad_cases.insert(0, entry)
-    _check_sync()
-
-
 def get() -> int:           return _memory_count
 def get_visits() -> int:    return _memory_visits
-def get_copies() -> int:    return _memory_copies
-def get_mcp() -> int:       return _memory_mcp
-def get_successes() -> int: return _memory_successes
-
-def get_hot_keywords(top_n: int = 10) -> dict:
-    return dict(_memory_keywords.most_common(top_n))
-
-def get_bad_cases() -> list[dict]:
-    return list(_memory_bad_cases)
-
-def get_history() -> list[dict]:
-    """返回每日搜索量快照，格式 [{"date": "YYYY-MM-DD", "total": int}, ...]，按日期正序。"""
-    return list(_memory_history)
 
 async def force_sync():
     await _sync.run(_sync_pending, wait=True)

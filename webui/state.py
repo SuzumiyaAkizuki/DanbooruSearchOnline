@@ -30,7 +30,6 @@ class PageState:
     undo_stack: list[dict] = field(default_factory=list)
     redo_stack: list[dict] = field(default_factory=list)
     pending_selection_meta: dict[str, dict[str, str]] = field(default_factory=dict)
-    workspace_artist_tags: set[str] = field(default_factory=set)
 
     tag_weights: dict[str, float] = field(default_factory=dict)
     prompt_format: str = 'sdxl'

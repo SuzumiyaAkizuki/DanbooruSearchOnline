@@ -8,6 +8,7 @@ from typing import Any
 from uuid import uuid4
 
 from core.runtime_diagnostics import exception_details
+from webui.constants import ARTIST_ORIGINS
 
 
 def _report_failure(exc: Exception, request: dict, stage: str, started: float) -> None:
@@ -20,17 +21,20 @@ def _report_failure(exc: Exception, request: dict, stage: str, started: float) -
     )
 
 
-def recommendation_seed_tags(controller: Any, selected_tags: list[str]) -> list[str]:
-    """排除画师标签，避免把画师作为关联/同类推荐的种子。"""
-    artist_tags = (
-        set(controller._current_artist_rec_tags)
-        | set(controller._artist_result_tags)
-        | set(controller._workspace_artist_tags)
+def known_artist_tags(controller: Any) -> set[str]:
+    artist_tags = controller._current_artist_rec_tags | controller._artist_result_tags
+    artist_tags.update(
+        item['tag'] for item in controller.workspace_state['selected'] if item.get('origin') in ARTIST_ORIGINS
     )
     if controller.result_table is not None:
         for row in controller.result_table.rows:
             if row.get('layer') == 'artist' and row.get('tag'):
                 artist_tags.add(row['tag'])
+    return artist_tags
+
+
+def recommendation_seed_tags(controller: Any, selected_tags: list[str]) -> list[str]:
+    artist_tags = known_artist_tags(controller)
     return [tag for tag in selected_tags if tag not in artist_tags]
 
 

@@ -36,6 +36,8 @@ from core.models import MAX_INPUT_TAGS, MAX_INPUT_TAG_LENGTH, SEARCH_MODE_PRESET
 from core.prompt_formats import ArtProfile, PROMPT_FORMATS, get_prompt_format
 from core.moss_prompt import compile_prompt as _compile_moss_prompt, centered_box as _centered_moss_box
 from core.runtime_diagnostics import install_mcp_diagnostics
+from starlette.requests import ClientDisconnect
+
 import core.counter as counter
 import core.telemetry as telemetry
 import re
@@ -43,33 +45,9 @@ import re
 
 # ── 过滤客户端断连/超时产生的无害报错噪音 ──────────────────────────────
 class _SuppressClientDisconnect(logging.Filter):
-    _SUPPRESSED: tuple = ()
-    _HAS_STARLETTE: bool = False
-
-    @classmethod
-    def _init_suppressed(cls):
-        if cls._SUPPRESSED:
-            return
-        types: list = [BrokenResourceError, ClosedResourceError, asyncio.CancelledError]
-        try:
-            from starlette.requests import ClientDisconnect
-            types.append(ClientDisconnect)
-            cls._HAS_STARLETTE = True
-        except ImportError:
-            pass
-        cls._SUPPRESSED = tuple(types)
-
     def filter(self, record: logging.LogRecord) -> bool:
-        self._init_suppressed()
         exc = record.exc_info[1] if record.exc_info else None
-        if isinstance(exc, self._SUPPRESSED):
-            return False
-        # 用类名字符串兜底（避免 starlette 版本差异导致 import 失败）
-        if exc is not None and not self._HAS_STARLETTE:
-            name = type(exc).__name__
-            if name in ('ClientDisconnect',):
-                return False
-        return True
+        return not isinstance(exc, (BrokenResourceError, ClosedResourceError, asyncio.CancelledError, ClientDisconnect))
 
 
 _disconnect_filter = _SuppressClientDisconnect()

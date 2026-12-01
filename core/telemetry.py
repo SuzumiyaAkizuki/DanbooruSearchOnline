@@ -250,22 +250,14 @@ def _sync_remote_task(
         "timings_ms": timings,
         "feedbacks": feedbacks,
     }, ensure_ascii=False, indent=2).encode("utf-8")
-    commit_msg = (
-        f"Telemetry v2: events={sum(counters.values())} | "
-        f"feedbacks={len(feedbacks)}"
-    )
     try:
-        ok = upload_bytes(content, TELEMETRY_FILE, cfg, commit_msg, retries=3, retry_delay=1.0)
+        ok = upload_bytes(content, TELEMETRY_FILE, cfg, retries=3, retry_delay=1.0)
     except Exception as exc:
         print(f"[Telemetry] 远端写入异常: {exc}", flush=True)
         return False, Counter(), {}, []
     if not ok:
         return False, Counter(), {}, []
     return True, counters, timings, feedbacks
-
-
-async def _perform_sync() -> None:
-    await _sync.run(_sync_pending)
 
 
 async def _sync_pending() -> None:

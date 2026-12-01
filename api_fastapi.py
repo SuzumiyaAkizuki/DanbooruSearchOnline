@@ -83,7 +83,14 @@ if get_key_service().config.mode == "public":
 
 
 class MossCompileIn(BaseModel):
-    draft: dict[str, Any] = Field(description="Caption 草稿或绝对像素 xyxy Layout 草稿。")
+    draft: dict[str, Any] = Field(
+        description="Caption 草稿只需 caption。Layout 草稿的画布宽高为 16 的倍数，bbox 使用绝对像素 xyxy 坐标。",
+        examples=[{"caption": "A blue cup on a desk."}, {
+            "width": 512, "height": 512, "bbox_coord_space": "abs", "bbox_format": "xyxy",
+            "summary": {"caption": "A blue cup on a desk."},
+            "items": [{"label": "object", "caption": "A blue cup.", "bbox": [128, 160, 352, 400]}],
+        }],
+    )
 
 
 class MossBBoxIn(BaseModel):

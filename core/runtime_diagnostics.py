@@ -6,29 +6,32 @@ import sys
 import traceback
 from contextvars import ContextVar
 from functools import wraps
+from itertools import islice
 from uuid import uuid4
 
 
-def exception_details(exc: BaseException) -> str:
-    # 不使用 format_exception：ValidationError 的异常文本可能包含完整输入。
-    parts: list[str] = []
-    seen: set[int] = set()
-
-    def append(error: BaseException, relation: str = '') -> None:
-        if id(error) in seen or len(seen) >= 10:
-            return
+def exception_chain(exc: BaseException):
+    seen = set()
+    pending = [('', exc)]
+    while pending:
+        relation, error = pending.pop()
+        if id(error) in seen:
+            continue
         seen.add(id(error))
+        yield relation, error
+        if isinstance(error, BaseExceptionGroup):
+            pending.extend(('group member: ', child) for child in reversed(error.exceptions))
+        cause = error.__cause__ or (None if error.__suppress_context__ else error.__context__)
+        if cause is not None:
+            pending.append(('caused by: ', cause))
+
+
+def exception_details(exc: BaseException) -> str:
+    parts = []
+    for relation, error in islice(exception_chain(exc), 10):
         frames = traceback.extract_tb(error.__traceback__)
         stack = '\n'.join(f'  {f.filename}:{f.lineno} in {f.name}' for f in frames)
         parts.append(f'{relation}{type(error).__name__}\n{stack or "  <traceback unavailable>"}')
-        cause = error.__cause__ or (None if error.__suppress_context__ else error.__context__)
-        if cause is not None:
-            append(cause, 'caused by: ')
-        if isinstance(error, BaseExceptionGroup):
-            for child in error.exceptions:
-                append(child, 'group member: ')
-
-    append(exc)
     return '\n'.join(parts)
 
 

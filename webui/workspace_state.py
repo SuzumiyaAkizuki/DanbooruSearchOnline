@@ -209,7 +209,6 @@ def apply_search_settings(
 def apply_workspace_state(
     controller: Any,
     workspace: dict,
-    artist_origins: set[str],
     *,
     persist: bool = True,
     refresh_recommendations: bool = True,
@@ -227,10 +226,6 @@ def apply_workspace_state(
             'source': item.get('source', ''),
         }
         for item in selected
-    }
-    controller._workspace_artist_tags = {
-        item['tag'] for item in selected
-        if item.get('origin') in artist_origins
     }
 
     table_tags = {row['tag'] for row in controller.result_table.rows} if controller.result_table else set()
@@ -275,7 +270,7 @@ def pop_redo_workspace(controller: Any, *, limit: int = 30) -> dict | None:
     return controller._redo_stack.pop()
 
 
-def sync_workspace_selection(controller: Any, artist_origins: set[str]) -> list[str]:
+def sync_workspace_selection(controller: Any) -> list[str]:
     """把当前选择、权重和来源元数据写入版本化工作区状态。"""
     tags = controller._get_selected_tags()
     controller._selected_order = list(tags)
@@ -288,10 +283,6 @@ def sync_workspace_selection(controller: Any, artist_origins: set[str]) -> list[
         cn_names,
         controller._pending_selection_meta,
     )
-    controller._workspace_artist_tags = {
-        item['tag'] for item in controller.workspace_state['selected']
-        if item.get('origin') in artist_origins
-    }
     return tags
 
 

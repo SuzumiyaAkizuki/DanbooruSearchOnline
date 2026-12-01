@@ -12,13 +12,13 @@ import logging
 import re
 import time
 import json as _json
-from datetime import timedelta, timezone
 
 from nicegui import ui
 from core import counter, telemetry
 from core.ui_performance import probe_browser
 from core.engine import DanbooruTagger
 from core.models import SearchRequest
+from core.runtime_diagnostics import exception_chain
 from core.prompt_import import (
     PromptImportResult,
     WorkspaceCanonicalizationResult,
@@ -31,7 +31,6 @@ from core.workspace import (
     FAVORITES_STORAGE_KEY,
     HISTORY_STORAGE_KEY,
     LEGACY_STAGED_STORAGE_KEY,
-    WORKSPACE_STORAGE_KEY,
     WorkspaceDataError,
     build_backup,
     dump_collection,
@@ -64,25 +63,18 @@ from webui.constants import (
     WORKSPACE_SAVE_DEBOUNCE_SECONDS,
 )
 from webui.helpers import (
-    apply_nsfw_filter as _apply_nsfw_filter,
-    format_history_settings,
-    format_history_time,
-    format_selected_tag_label,
+    apply_nsfw_filter,
     format_prompt_entries,
-    get_git_commit,
-    group_names_key,
-    group_scroll_dom_id,
-    limit_group_render_tags,
-    next_group_render_limit,
-    result_to_row as _result_to_row,
-    scroll_state_restore_script,
-    should_group_start_expanded,
+    get_git_commit as _get_git_commit,
+    next_group_render_limit as _next_group_render_limit,
+    result_to_row,
+    scroll_state_restore_script as _scroll_state_restore_script,
 )
 from webui.styles import MOTION_STYLE
 from webui.state import PageState, StateField
-from webui.local_storage import backup_key, clear_restore_cache, finish_storage_restore_task, flush_storage_session_changes, pause_storage_restore, prepare_restore_snapshot, read_prepared_value, restore_staged_storage, restore_with_retries, schedule_workspace_persist, start_storage_restore_task, storage_keys, storage_listener_script, write_is_ready
+from webui.local_storage import all_personal_storage_keys, backup_key, clear_restore_cache, finish_storage_restore_task, flush_storage_session_changes, pause_storage_restore, prepare_restore_snapshot, read_prepared_value, restore_staged_storage, restore_with_retries, schedule_workspace_persist, start_storage_restore_task, storage_keys, storage_listener_script, write_is_ready
 from webui.workspace_state import apply_config_state, apply_search_settings, apply_workspace_state, build_backup_import_plan, clear_history, collect_config_state, current_search_settings, merge_imported_favorite, pop_redo_workspace, pop_undo_workspace, push_undo_snapshot, record_search_history_state, remove_history_entry, replace_favorites_safely, selected_tags, set_selection_meta, sync_workspace_selection
-from webui.recommendations import clamp_page, consume_latest_recommendation_requests, merge_related_results, queue_latest_recommendation_request, recommendation_seed_tags, set_paginated_recommendation_page
+from webui.recommendations import clamp_page, known_artist_tags, consume_latest_recommendation_requests, merge_related_results, queue_latest_recommendation_request, recommendation_seed_tags, set_paginated_recommendation_page
 from webui.render.results_panel import (
     filter_by_source,
     build_results_columns,
@@ -118,7 +110,6 @@ from webui.render.workspace_panel import (
     build_workspace_toolbar,
     render_prompt_pending,
     render_selected_chips,
-    render_selected_tag_chip,
     show_prompt_import_summary,
     show_workspace_canonicalization,
 )
@@ -159,11 +150,8 @@ class _SuppressMCPNoise(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         if self._MARKER in record.getMessage():
             return False
-        if record.exc_info:
-            import traceback
-            tb_text = "".join(traceback.format_exception(*record.exc_info))
-            if self._MARKER in tb_text:
-                return False
+        if record.exc_info and record.exc_info[1]:
+            return all(self._MARKER not in str(exc) for _, exc in exception_chain(record.exc_info[1]))
         return True
 
 logging.getLogger("uvicorn.error").addFilter(_SuppressMCPNoise())
@@ -176,64 +164,11 @@ class _SuppressOAuthNoise(logging.Filter):
     )
 
     def filter(self, record: logging.LogRecord) -> bool:
-        if any(marker in record.getMessage() for marker in self._MARKERS):
-            return False
-        return True
+        message = record.getMessage()
+        return not any(marker in message for marker in self._MARKERS)
 
 logging.getLogger("uvicorn.access").addFilter(_SuppressOAuthNoise())
 logging.getLogger("nicegui").addFilter(_SuppressOAuthNoise())
-
-# ── 辅助函数 ───────────────────────────────────────────────────────────────────
-
-_HISTORY_DISPLAY_TIMEZONE = timezone(timedelta(hours=8))
-
-
-def _format_history_time(value: object) -> str:
-    return format_history_time(value)
-
-
-def _format_history_settings(settings: object) -> str:
-    return format_history_settings(settings)
-
-def _next_group_render_limit(current: int, total: int, page_size: int) -> int:
-    return next_group_render_limit(current, total, page_size)
-
-
-def _limit_group_render_tags(tags: list[dict], visible_limit: int | None = None) -> tuple[list[dict], int]:
-    return limit_group_render_tags(tags, visible_limit)
-
-
-def _should_group_start_expanded(group_name: str, expanded_groups: set[str]) -> bool:
-    return should_group_start_expanded(group_name, expanded_groups)
-
-
-def _group_names_key(group_data: list[dict]) -> tuple[str, ...]:
-    return group_names_key(group_data)
-
-
-def _group_scroll_dom_id(group_name: str) -> str:
-    return group_scroll_dom_id(group_name)
-
-
-def _scroll_state_restore_script(positions: dict[str, int]) -> str:
-    return scroll_state_restore_script(positions)
-
-
-def _get_git_commit() -> str:
-    return get_git_commit()
-
-
-def result_to_row(r, nsfw_visible: bool) -> dict:
-    return _result_to_row(r, nsfw_visible)
-
-
-def apply_nsfw_filter(rows: list[dict], show_nsfw: bool) -> list[dict]:
-    return _apply_nsfw_filter(rows, show_nsfw)
-
-
-def _format_selected_tag_label(tag: str, cn_name: str = '') -> str:
-    return format_selected_tag_label(tag, cn_name)
-
 
 # ── UI 类 ─────────────────────────────────────────────────────────────────────
 
@@ -256,7 +191,6 @@ class DanbooruSearchUI:
     _undo_stack = StateField('undo_stack')
     _redo_stack = StateField('redo_stack')
     _pending_selection_meta = StateField('pending_selection_meta')
-    _workspace_artist_tags = StateField('workspace_artist_tags')
     tag_weights = StateField()
     prompt_format = StateField()
     selected_layers = StateField()
@@ -309,7 +243,6 @@ class DanbooruSearchUI:
         self.results_section = None        # 整个结果区域（搜索前隐藏）
         self.coverage_container = None
         self.selection_count_label = None
-        self.selected_display = None       # 已废弃 textarea，保留兼容
         self.selected_chips_container = None  # 已选标签 chip 容器
         self.prompt_pending_container = None
         self.undo_btn = None
@@ -485,18 +418,7 @@ class DanbooruSearchUI:
         )
 
     def _confirm_delete_all_personal_data(self):
-        storage_keys = [
-            _CONFIG_LS_KEY,
-            WORKSPACE_STORAGE_KEY,
-            HISTORY_STORAGE_KEY,
-            FAVORITES_STORAGE_KEY,
-            LEGACY_STAGED_STORAGE_KEY,
-            f'{WORKSPACE_STORAGE_KEY}_corrupt_backup',
-            f'{HISTORY_STORAGE_KEY}_corrupt_backup',
-            f'{FAVORITES_STORAGE_KEY}_corrupt_backup',
-            _HISTORY_PRE_COMPACTION_BACKUP_KEY,
-        ]
-        confirm_delete_all_personal_data(self, storage_keys)
+        confirm_delete_all_personal_data(self, all_personal_storage_keys())
 
     def _build_release_announcement(self):
         build_release_announcement(self, ui_text=UI_TEXT)
@@ -1097,8 +1019,7 @@ class DanbooruSearchUI:
     def _render_selected_chips(self):
         render_selected_chips(self)
 
-    def _workspace_group_for_tag(self, tag: str) -> str:
-        is_artist = tag in self._workspace_artist_tags
+    def _workspace_group_for_tag(self, tag: str, is_artist: bool) -> str:
         category = 'Artist' if is_artist else 'Other'
         groups: set[str] = set()
 
@@ -1119,9 +1040,6 @@ class DanbooruSearchUI:
             tag_groups=groups,
             is_artist=is_artist,
         )
-    def _render_selected_tag_chip(self, tag: str, step: float, *, animate: bool = False):
-        render_selected_tag_chip(self, tag, step, animate=animate)
-
     def _adjust_weight(self, tag: str, delta: float):
         """调整单个标签权重。Anima 模式范围 [0.5, 5.0]，其他模式 [0.1, 1.9]。"""
         current = self.tag_weights.get(tag, 1.0)
@@ -1156,14 +1074,8 @@ class DanbooruSearchUI:
             if item.get('tag') == tag:
                 return str(item.get('cn_name') or '')
 
-        try:
-            tagger = DanbooruTagger._instance
-            if tagger and tagger.df is not None and tag in tagger._name_to_idx:
-                idx = tagger._name_to_idx[tag]
-                return str(tagger.df.iloc[idx].get('cn_name', '') or '')
-        except Exception:
-            pass
-        return ''
+        tagger = DanbooruTagger._instance
+        return tagger.get_tag_text(tag)[0] if tagger else ''
 
     def _remove_selected_tag(self, tag: str):
         """从已选中移除标签（同步表格选中状态）。"""
@@ -1200,7 +1112,6 @@ class DanbooruSearchUI:
         apply_workspace_state(
             self,
             workspace,
-            _ARTIST_ORIGINS,
             persist=persist,
             refresh_recommendations=refresh_recommendations,
         )
@@ -1228,7 +1139,7 @@ class DanbooruSearchUI:
 
     def _save_staged_tags(self):
         """将实时选择同步到版本化 WorkspaceState，并去抖写入 localStorage。"""
-        sync_workspace_selection(self, _ARTIST_ORIGINS)
+        sync_workspace_selection(self)
         self._schedule_workspace_persist()
 
     def _local_storage_keys(self) -> dict[str, str]:
@@ -1429,7 +1340,6 @@ class DanbooruSearchUI:
         self._selected_order.clear()
         self.tag_weights.clear()
         self._pending_selection_meta.clear()
-        self._workspace_artist_tags.clear()
         if self.result_table is not None:
             self.result_table.selected = []
         self._artist_rec_checkboxes.clear()
@@ -1469,14 +1379,8 @@ class DanbooruSearchUI:
 
     def _lookup_tag_wiki(self, tag: str) -> str:
         """在控制器层读取标签元数据，视图层不直接访问检索引擎。"""
-        try:
-            tagger = DanbooruTagger._instance
-            if tagger and tagger.df is not None and tag in tagger._name_to_idx:
-                index = tagger._name_to_idx[tag]
-                return str(tagger.df.iloc[index].get('wiki', ''))
-        except Exception:
-            pass
-        return ''
+        tagger = DanbooruTagger._instance
+        return tagger.get_tag_text(tag)[1] if tagger else ''
 
     def _render_related_page(self):
         render_related_page(self)
@@ -2182,11 +2086,7 @@ class DanbooruSearchUI:
 
     def copy_selection(self):
         self._mark_interaction()
-        artist_tags = (
-            set(self._current_artist_rec_tags)
-            | set(self._artist_result_tags)
-            | set(self._workspace_artist_tags)
-        )
+        artist_tags = known_artist_tags(self)
         entries = (
             (tag, self.tag_weights.get(tag, 1.0), tag in artist_tags)
             for tag in self._get_selected_tags()

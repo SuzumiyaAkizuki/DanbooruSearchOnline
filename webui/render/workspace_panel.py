@@ -13,6 +13,7 @@ from core.prompt_import import (
 )
 from core.workspace_insights import selected_tag_reason
 from core.ui_performance import measure
+from webui.recommendations import known_artist_tags
 from webui.helpers import format_selected_tag_label
 
 
@@ -241,8 +242,9 @@ def render_selected_chips(controller: Any) -> None:
         controller._selected_chips_view = view
 
     grouped: dict[str, list[str]] = {name: [] for name in WORKSPACE_GROUP_ORDER}
+    artists = known_artist_tags(controller)
     for tag in tags:
-        grouped[controller._workspace_group_for_tag(tag)].append(tag)
+        grouped[controller._workspace_group_for_tag(tag, tag in artists)].append(tag)
     for tag in view.chips.keys() - set(tags):
         view.chips.pop(tag).root.delete()
     view.empty.set_visibility(not tags)
@@ -281,7 +283,7 @@ def _update_selected_chip(controller: Any, tag: str, chip: _ChipView) -> None:
     chip.anima_hint.set_visibility(anima)
 
 
-def render_selected_tag_chip(controller: Any, tag: str, step: float | None = None, *, animate: bool = False) -> _ChipView:
+def render_selected_tag_chip(controller: Any, tag: str, *, animate: bool = False) -> _ChipView:
     motion_cls = ' motion-chip-enter' if animate else ''
     with ui.element('div').classes(f'weight-chip{motion_cls}') as root:
         with ui.tooltip().props('content-class="bg-black text-white shadow-4"'):

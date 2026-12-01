@@ -20,7 +20,7 @@ from collections.abc import Mapping
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
 from tldextract import TLDExtract
@@ -127,7 +127,26 @@ _SHARED_HOSTING_SUFFIXES = (
     ".netlify.app",
 )
 
-_RecordKey = tuple[str, str, str, str, str, str, str, str, str, str, str, str, str, str]
+class _RecordKey(NamedTuple):
+    day: str
+    hour: str
+    source_kind: str
+    source_name: str
+    source_site: str
+    endpoint: str
+    status_class: str
+    client_family: str
+    latency_bucket: str
+    limit_bucket: str
+    top_k_bucket: str
+    parameter_bucket: str
+    status_code: str
+    outcome_reason: str
+
+    def fields_for_json(self) -> dict:
+        return {**self._asdict(), "status_code": None if self.status_code == "unknown" else int(self.status_code)}
+
+
 _MetricMap = dict[_RecordKey, dict[str, Any]]
 
 
@@ -148,8 +167,8 @@ class RequestObservation:
 _memory_records: _MetricMap = {}
 _dirty_records: _MetricMap = {}
 _pending_records: dict[tuple[str, str, str, str], _MetricMap] = {}
-_pending_totals: dict[tuple[str, str, str, str], int] = {}
-_minute_counts: dict[tuple[str, str, str, str, str, str], int] = {}
+_current_minute = ""
+_minute_counts: dict[tuple[str, str, str, str, str], int] = {}
 _active_requests = 0
 _enabled_at = ""
 _last_sync = 0.0
@@ -423,11 +442,7 @@ def _merge_record_maps(base: _MetricMap, additions: _MetricMap) -> _MetricMap:
 
 
 def _other_key(key: _RecordKey) -> _RecordKey:
-    values = list(key)
-    values[2] = "other"
-    values[3] = ""
-    values[4] = ""
-    return tuple(values)  # type: ignore[return-value]
+    return key._replace(source_kind="other", source_name="", source_site="")
 
 
 def _flush_pending(*, before_day: str | None = None, all_sources: bool = False) -> None:
@@ -437,7 +452,6 @@ def _flush_pending(*, before_day: str | None = None, all_sources: bool = False) 
         if not all_sources and (before_day is None or day >= before_day):
             continue
         rows = _pending_records.pop(identity)
-        _pending_totals.pop(identity, None)
         for key, metric in rows.items():
             other = _other_key(key)
             _add_record(_memory_records, other, metric)
@@ -446,30 +460,28 @@ def _flush_pending(*, before_day: str | None = None, all_sources: bool = False) 
 
 def _identified_identities_for_day(day: str) -> set[tuple[str, str, str, str]]:
     return {
-        (key[0], key[2], key[3], key[4])
+        (key.day, key.source_kind, key.source_name, key.source_site)
         for key in _memory_records
-        if key[0] == day and key[2] in _IDENTIFIED_SOURCE_KINDS
+        if key.day == day and key.source_kind in _IDENTIFIED_SOURCE_KINDS
     }
 
 
 def _prune_expired_records() -> None:
     earliest = (_now().date() - timedelta(days=ATTRIBUTION_RETENTION_DAYS - 1)).isoformat()
     for records in (_memory_records, _dirty_records):
-        for key in [key for key in records if key[0] < earliest]:
+        for key in [key for key in records if key.day < earliest]:
             records.pop(key, None)
     for identity in [identity for identity in _pending_records if identity[0] < earliest]:
         _pending_records.pop(identity, None)
-        _pending_totals.pop(identity, None)
 
 
 def _record_with_threshold(key: _RecordKey, metric: Mapping[str, Any]) -> None:
-    day, _, source_kind, source_name, source_site, *_ = key
-    if source_kind not in _IDENTIFIED_SOURCE_KINDS:
+    if key.source_kind not in _IDENTIFIED_SOURCE_KINDS or key in _memory_records:
         _add_record(_memory_records, key, metric)
         _add_record(_dirty_records, key, metric)
         return
-    identity = (day, source_kind, source_name, source_site)
-    known_identities = _identified_identities_for_day(day)
+    identity = (key.day, key.source_kind, key.source_name, key.source_site)
+    known_identities = _identified_identities_for_day(key.day)
     if identity in known_identities:
         _add_record(_memory_records, key, metric)
         _add_record(_dirty_records, key, metric)
@@ -480,7 +492,7 @@ def _record_with_threshold(key: _RecordKey, metric: Mapping[str, Any]) -> None:
         _add_record(_dirty_records, other, metric)
         return
     if identity not in _pending_records:
-        pending_count = sum(1 for candidate in _pending_records if candidate[0] == day)
+        pending_count = sum(1 for candidate in _pending_records if candidate[0] == key.day)
         if pending_count >= ATTRIBUTION_MAX_PENDING_SOURCES_PER_DAY:
             other = _other_key(key)
             _add_record(_memory_records, other, metric)
@@ -488,19 +500,12 @@ def _record_with_threshold(key: _RecordKey, metric: Mapping[str, Any]) -> None:
             return
     pending = _pending_records.setdefault(identity, {})
     _add_record(pending, key, metric)
-    _pending_totals[identity] = _pending_totals.get(identity, 0) + int(metric.get("count", 0))
-    if _pending_totals[identity] < ATTRIBUTION_MIN_SOURCE_REQUESTS:
+    if sum(row['count'] for row in pending.values()) < ATTRIBUTION_MIN_SOURCE_REQUESTS:
         return
     promoted = _pending_records.pop(identity)
-    _pending_totals.pop(identity, None)
     for pending_key, pending_metric in promoted.items():
-        destination_key = (
-            pending_key
-            if len(known_identities) < ATTRIBUTION_MAX_IDENTIFIED_SOURCES_PER_DAY
-            else _other_key(pending_key)
-        )
-        _add_record(_memory_records, destination_key, pending_metric)
-        _add_record(_dirty_records, destination_key, pending_metric)
+        _add_record(_memory_records, pending_key, pending_metric)
+        _add_record(_dirty_records, pending_key, pending_metric)
 
 
 def start_request(headers: Mapping[str, str]) -> RequestObservation:
@@ -526,7 +531,7 @@ async def finish_request(
     duration_ms: float,
 ) -> None:
     """Finish one observation. This function never controls API access."""
-    global _active_requests, _enabled_at
+    global _active_requests, _enabled_at, _current_minute
     safe_parameters = _safe_parameter_context.get() or {}
     try:
         _safe_parameter_context.reset(observation.context_token)
@@ -543,12 +548,15 @@ async def finish_request(
     now = _now()
     day = now.date().isoformat()
     hour = f"{now.hour:02d}"
-    _flush_pending(before_day=day)
-    _prune_expired_records()
     limit_bucket, top_k_bucket, min_cooc_bucket, mode_bucket = _parameter_buckets(safe_parameters)
     minute = now.strftime("%Y-%m-%dT%H:%M")
+    if minute != _current_minute:
+        if not _current_minute.startswith(day):
+            _flush_pending(before_day=day)
+            _prune_expired_records()
+        _minute_counts.clear()
+        _current_minute = minute
     minute_key = (
-        minute,
         observation.source_kind,
         observation.source_name,
         observation.source_site,
@@ -556,9 +564,6 @@ async def finish_request(
         endpoint,
     )
     _minute_counts[minute_key] = _minute_counts.get(minute_key, 0) + 1
-    stale_minutes = [key for key in _minute_counts if not key[0].startswith(day)]
-    for stale in stale_minutes:
-        _minute_counts.pop(stale, None)
     try:
         exact_status_code = int(status_code)
     except (TypeError, ValueError):
@@ -567,7 +572,7 @@ async def finish_request(
     outcome_reason = str(safe_parameters.get("_outcome_reason") or "")
     if outcome_reason not in _OUTCOME_REASONS:
         outcome_reason = _default_outcome_reason(exact_status_code)
-    key: _RecordKey = (
+    key = _RecordKey(
         day,
         hour,
         observation.source_kind,
@@ -668,7 +673,7 @@ def _sanitize_record(raw: Any) -> tuple[_RecordKey, dict[str, Any]] | None:
     samples = _sanitize_validation_samples(raw.get("validation_samples"))
     if status_code == "422" and samples:
         metric["validation_samples"] = samples
-    key: _RecordKey = (
+    key = _RecordKey(
         day,
         hour,
         source_kind,
@@ -707,9 +712,9 @@ def _parse_remote(raw: bytes | None) -> tuple[str, _MetricMap]:
             continue
         key, metric = sanitized
         destination_key = key
-        if key[2] in _IDENTIFIED_SOURCE_KINDS:
-            identity = (key[0], key[2], key[3], key[4])
-            identities = identified_by_day.setdefault(key[0], set())
+        if key.source_kind in _IDENTIFIED_SOURCE_KINDS:
+            identity = (key.day, key.source_kind, key.source_name, key.source_site)
+            identities = identified_by_day.setdefault(key.day, set())
             if identity not in identities:
                 if len(identities) >= ATTRIBUTION_MAX_IDENTIFIED_SOURCES_PER_DAY:
                     destination_key = _other_key(key)
@@ -720,41 +725,7 @@ def _parse_remote(raw: bytes | None) -> tuple[str, _MetricMap]:
 
 
 def _serialize(enabled_at: str, records: _MetricMap) -> bytes:
-    rows = []
-    for key in sorted(records):
-        (
-            day,
-            hour,
-            source_kind,
-            source_name,
-            source_site,
-            endpoint,
-            status_class,
-            client_family,
-            latency_bucket,
-            limit_bucket,
-            top_k_bucket,
-            parameter_bucket,
-            status_code,
-            outcome_reason,
-        ) = key
-        rows.append({
-            "day": day,
-            "hour": hour,
-            "source_kind": source_kind,
-            "source_name": source_name,
-            "source_site": source_site,
-            "endpoint": endpoint,
-            "status_class": status_class,
-            "client_family": client_family,
-            "latency_bucket": latency_bucket,
-            "limit_bucket": limit_bucket,
-            "top_k_bucket": top_k_bucket,
-            "parameter_bucket": parameter_bucket,
-            "status_code": None if status_code == "unknown" else int(status_code),
-            "outcome_reason": outcome_reason,
-            **records[key],
-        })
+    rows = [{**key.fields_for_json(), **records[key]} for key in sorted(records)]
     platform = PLATFORM if PLATFORM in {"hf", "ms"} else "local"
     return json.dumps({
         "schema_version": ATTRIBUTION_SCHEMA_VERSION,
@@ -804,7 +775,6 @@ def _sync_remote_task(additions: _MetricMap, enabled_at: str) -> tuple[bool, str
             _serialize(chosen_enabled_at, merged),
             _attribution_file(),
             cfg,
-            f"Traffic attribution v1: records={len(merged)}",
             retries=3,
             retry_delay=1.0,
         )
@@ -812,10 +782,6 @@ def _sync_remote_task(additions: _MetricMap, enabled_at: str) -> tuple[bool, str
         print(f"[TrafficAttribution] 远端写入异常: {exc}", flush=True)
         return False, enabled_at, {}
     return ok, chosen_enabled_at, merged if ok else {}
-
-
-async def _perform_sync() -> None:
-    await _sync.run(_sync_pending)
 
 
 async def _sync_pending() -> None:
@@ -893,15 +859,7 @@ def get_admin_snapshot() -> dict[str, Any]:
     request counters. Pending, sub-threshold records remain excluded.
     """
     return {"enabled_at": _enabled_at, "records": [
-        {"day": key[0], "hour": key[1], "endpoint": key[5],
-         "status_class": key[6], "latency_bucket": key[8],
-         "limit_bucket": key[9], "top_k_bucket": key[10], "parameter_bucket": key[11],
-         "count": metric["count"], "sum_ms": metric["sum_ms"],
-         "source_kind": key[2], "source_name": key[3], "source_site": key[4],
-         "client_family": key[7], "peak_in_flight": metric.get("peak_in_flight", 0),
-         "peak_per_minute": metric.get("peak_per_minute", 0),
-         "status_code": None if key[12] == "unknown" else int(key[12]),
-         "outcome_reason": key[13],
+        {**key.fields_for_json(), **metric,
          "validation_samples": dict(metric.get("validation_samples", {}))}
         for key, metric in _memory_records.items()
     ]}
@@ -911,18 +869,3 @@ async def force_sync() -> None:
     _flush_pending(all_sources=True)
     _prune_expired_records()
     await _sync.run(_sync_pending, wait=True)
-
-
-def _reset_for_tests() -> None:
-    """Reset module state for isolated unit tests."""
-    global _active_requests, _enabled_at, _last_sync, _sync
-    _memory_records.clear()
-    _dirty_records.clear()
-    _pending_records.clear()
-    _pending_totals.clear()
-    _minute_counts.clear()
-    _active_requests = 0
-    _enabled_at = ""
-    _last_sync = 0.0
-    _sync = MetricSync()
-    _safe_parameter_context.set(None)

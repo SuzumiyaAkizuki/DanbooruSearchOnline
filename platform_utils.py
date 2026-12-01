@@ -129,14 +129,9 @@ def _get_oss_bucket():
         if not all([ak, sk, ep, bkt]):
             _oss_bucket_initialized = True
             return None
-        try:
-            import oss2
-            auth = oss2.Auth(ak, sk)
-            endpoint = ep if ep.startswith('http') else f'https://{ep}'
-            _oss_bucket_singleton = oss2.Bucket(auth, endpoint, bkt)
-        except ImportError:
-            print('[PlatformUtils] oss2 未安装，OSS 计数器不可用。请 pip install oss2。')
-            _oss_bucket_singleton = None
+        auth = oss2.Auth(ak, sk)
+        endpoint = ep if ep.startswith('http') else f'https://{ep}'
+        _oss_bucket_singleton = oss2.Bucket(auth, endpoint, bkt)
         _oss_bucket_initialized = True
         return _oss_bucket_singleton
 
@@ -188,7 +183,6 @@ def read_bytes(filename: str, cfg: CounterConfig) -> Optional[bytes]:
     bucket = _get_oss_bucket()
     key = _oss_key(filename)
     try:
-        import oss2
         result = bucket.get_object(key)
         return result.read()
     except oss2.exceptions.NoSuchKey:
@@ -202,7 +196,6 @@ def upload_bytes(
     content: bytes,
     filename: str,
     cfg: CounterConfig,
-    commit_message: str = 'Update',
     *,
     retries: int = 3,
     retry_delay: float = 1.0,
@@ -210,7 +203,6 @@ def upload_bytes(
     """
     将 bytes 写入 OSS 的 filename 路径。
     返回 True 表示成功，False 表示全部重试均失败。
-    commit_message 参数保留以兼容 counter.py 的调用签名，OSS 不使用。
     """
     if not cfg.available:
         return False
@@ -261,10 +253,6 @@ def download_file(
     hf_repo_id:   Optional[str] = None,
     hf_repo_type: str           = 'space',
     hf_token:     Optional[str] = None,
-    # MS 专用参数（保留签名兼容性，魔搭平台已不再使用）
-    ms_repo_id:   Optional[str] = None,
-    ms_token:     Optional[str] = None,
-    ms_cache_dir: str           = '/tmp/ms_cache',
 ) -> str:
     """
     下载单个引擎数据文件，返回本地绝对路径字符串。

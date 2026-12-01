@@ -24,6 +24,7 @@ from core.workspace import (
 )
 from webui.constants import CONFIG_LS_KEY
 from webui.constants import (
+    HISTORY_PRE_COMPACTION_BACKUP_KEY,
     LOCAL_STORAGE_MAX_READ_CHARS,
     LOCAL_STORAGE_READ_CHUNK_CHARS,
     LOCAL_STORAGE_RESTORE_CACHE,
@@ -38,6 +39,12 @@ def storage_keys() -> dict[str, str]:
         'history': HISTORY_STORAGE_KEY,
         'favorites': FAVORITES_STORAGE_KEY,
     }
+
+
+def all_personal_storage_keys() -> list[str]:
+    keys = storage_keys()
+    backups = [f'{key}_corrupt_backup' for name, key in keys.items() if name != 'legacy']
+    return [*keys.values(), *backups, HISTORY_PRE_COMPACTION_BACKUP_KEY]
 
 
 def write_is_ready(name: str, states: dict[str, str], applying: set[str]) -> bool:
@@ -159,6 +166,10 @@ async def prepare_restore_snapshot(client, connected, keys: dict[str, str]) -> d
                 values[name] = value;
                 manifest[name] = {{length: value === null ? null : value.length, original_length: originalLength, prepared}};
             }}
+            if (Object.values(values).reduce((n, v) => n + (v?.length || 0), 0) <= {LOCAL_STORAGE_READ_CHUNK_CHARS}) {{
+                const inline = Object.fromEntries(Object.entries(manifest).map(([k, meta]) => [k, {{...meta, value: values[k]}}]));
+                if (new TextEncoder().encode(JSON.stringify(inline)).byteLength <= {LOCAL_STORAGE_READ_CHUNK_CHARS}) return inline;
+            }}
             window[{cache_key_js}] = values;
             return manifest;
         }})()''', timeout=5.0,
@@ -199,7 +210,7 @@ async def restore_staged_storage(
                 failures[name] = 'missing manifest entry'
                 continue
             try:
-                raw = await controller._read_local_storage_value(
+                raw = meta['value'] if 'value' in meta else await controller._read_local_storage_value(
                     name, keys[name], meta.get('length')
                 )
             except Exception as exc:
@@ -210,7 +221,8 @@ async def restore_staged_storage(
             if 'workspace' in unresolved and name in ('config', 'legacy'):
                 controller._storage_raw_values[name] = raw
     finally:
-        controller._clear_local_storage_restore_cache()
+        if any(isinstance(meta, dict) and 'value' not in meta for meta in manifest.values()):
+            controller._clear_local_storage_restore_cache()
 
     if 'legacy' in unresolved and 'legacy' not in failures:
         controller._storage_states['legacy'] = 'ready'

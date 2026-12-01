@@ -34,11 +34,6 @@ def _default_prompt_formats(content: dict[str, str]) -> dict[str, str]:
     return formats
 
 
-def load_prompt_formats(path: Path = DEFAULT_PROMPT_FORMATS_PATH) -> dict[str, str]:
-    """加载默认规范，保持现有调用的返回内容。"""
-    return _default_prompt_formats(_load_prompt_sources(path))
-
-
 _PROMPT_SOURCES = _load_prompt_sources(DEFAULT_PROMPT_FORMATS_PATH)
 PROMPT_FORMATS = _default_prompt_formats(_PROMPT_SOURCES)
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json as json_module
 import secrets
 from dataclasses import dataclass
+from functools import wraps
 from pathlib import Path
 from uuid import UUID
 
@@ -93,9 +94,9 @@ def check_csrf(request, current, origin):
 async def read_body(request):
     body = bytearray()
     async for chunk in request.stream():
-        body.extend(chunk)
-        if len(body) > 12000:
+        if len(body) + len(chunk) > 12000:
             raise HTTPException(413, "request_too_large")
+        body.extend(chunk)
     try:
         data = json_module.loads(body)
         if not isinstance(data, dict):
@@ -112,11 +113,16 @@ def identity_id(value):
         raise HTTPException(422, "invalid_id") from None
 
 
-def safe_error(exc):
-    result = response({"error": exc.detail}, exc.status_code)
-    if exc.headers:
-        result.headers.update(exc.headers)
-    return result
+def portal_errors(handler):
+    @wraps(handler)
+    async def wrapped(*args, **kwargs):
+        try:
+            return await handler(*args, **kwargs)
+        except HTTPException as exc:
+            result = response({"error": exc.detail}, exc.status_code)
+            result.headers.update(exc.headers or {})
+            return result
+    return wrapped
 
 
 def create_developer_router(service=None, config=None, auth=None):
@@ -196,26 +202,23 @@ def create_developer_router(service=None, config=None, auth=None):
         return result
 
     @router.post("/logout")
+    @portal_errors
     async def logout(request: Request):
-        try:
-            value = current(request)
-            check_csrf(request, value, config.origin)
-            auth.sessions.pop(request.cookies.get(COOKIE, ""), None)
-            result = response({"ok": True})
-            cookie(result, COOKIE, "", 0)
-            return result
-        except HTTPException as exc:
-            return safe_error(exc)
+        value = current(request)
+        check_csrf(request, value, config.origin)
+        auth.sessions.pop(request.cookies.get(COOKIE, ""), None)
+        result = response({"ok": True})
+        cookie(result, COOKIE, "", 0)
+        return result
 
     @router.get("/api/data")
+    @portal_errors
     async def mine(request: Request, page: int = 0):
-        try:
-            value = current(request)
-            return response(await service.rpc.call("ds_key_portal", action="mine", actor=actor(value), page=max(0,page)))
-        except HTTPException as exc:
-            return safe_error(exc)
+        value = current(request)
+        return response(await service.rpc.call("ds_key_portal", action="mine", actor=actor(value), page=max(0,page)))
 
     @router.post("/api/apply")
+    @portal_errors
     async def apply(request: Request):
         try:
             value = current(request)
@@ -224,26 +227,23 @@ def create_developer_router(service=None, config=None, auth=None):
             return response(await service.rpc.call("ds_key_portal", action="apply", actor=actor(value), application=application.payload(service.config)))
         except ValidationError:
             return response({"error": "invalid_application_fields"}, 422)
-        except HTTPException as exc:
-            return safe_error(exc)
 
     @router.post("/api/grants/{grant_id}/{action}")
+    @portal_errors
     async def grant_action(request: Request, grant_id: str, action: str):
-        try:
-            value = current(request)
-            check_csrf(request, value, config.origin)
-            grant_id = identity_id(grant_id)
-            data = await read_body(request)
-            version = data.get("version")
-            if type(version) is not int or action not in {"claim", "rotate", "revoke"}:
-                raise HTTPException(422, "invalid_action")
-            if action in {"claim", "rotate"}:
-                return response(await service.issue(actor(value), grant_id, action=="rotate", version))
-            return response(await service.rpc.call("ds_key_portal", action="revoke", actor=actor(value), grant_id=grant_id, version=version))
-        except HTTPException as exc:
-            return safe_error(exc)
+        value = current(request)
+        check_csrf(request, value, config.origin)
+        grant_id = identity_id(grant_id)
+        data = await read_body(request)
+        version = data.get("version")
+        if type(version) is not int or action not in {"claim", "rotate", "revoke"}:
+            raise HTTPException(422, "invalid_action")
+        if action in {"claim", "rotate"}:
+            return response(await service.issue(actor(value), grant_id, action=="rotate", version))
+        return response(await service.rpc.call("ds_key_portal", action="revoke", actor=actor(value), grant_id=grant_id, version=version))
 
     @router.post("/api/preview/{endpoint}")
+    @portal_errors
     async def preview(request: Request, endpoint: str):
         """Authenticated anonymous-pool probe, never changes ordinary anonymous calls."""
         try:
@@ -261,8 +261,6 @@ def create_developer_router(service=None, config=None, auth=None):
             return response(result.model_dump() if hasattr(result,"model_dump") else result)
         except ValidationError:
             return response({"error": "invalid_parameters"}, 422)
-        except HTTPException as exc:
-            return safe_error(exc)
 
     return router
 
@@ -281,52 +279,48 @@ def install_admin_key_routes(router, session, same_origin, service=None):
         return value
 
     @router.get("/api/key-data")
+    @portal_errors
     async def data(request: Request, page: int = 0, search: str = "", state: str = "", grant_state: str = ""):
-        try:
-            value = admin(request)
-            result = await service.rpc.call("ds_key_portal", action="admin_list", actor=actor(value), page=max(0,page), search=search[:80], state=state, grant_state=grant_state)
-            result["pool"] = await service.rpc.call("ds_key_portal", action="pool", actor=actor(value))
-            result["audit"] = await service.rpc.call("ds_key_portal", action="audit", actor=actor(value), page=max(0,page))
-            result.update(mode=service.config.mode, anonymous_daily=service.config.anonymous_daily,
-                quota_policy=service.config.quota_policy(), anonymous_concurrency=service.config.anonymous_concurrency,
-                in_flight={k:b.active for k,b in service.limiter.buckets.items() if k.startswith("anonymous")},
-                rejections=service.limiter.rejections, local_pending_refunds=len(service.pending_refunds))
-            return response(result)
-        except HTTPException as exc:
-            return safe_error(exc)
+        value = admin(request)
+        result = await service.rpc.call("ds_key_portal", action="admin_list", actor=actor(value), page=max(0,page), search=search[:80], state=state, grant_state=grant_state)
+        result["pool"] = await service.rpc.call("ds_key_portal", action="pool", actor=actor(value))
+        result["audit"] = await service.rpc.call("ds_key_portal", action="audit", actor=actor(value), page=max(0,page))
+        result.update(mode=service.config.mode, anonymous_daily=service.config.anonymous_daily,
+            quota_policy=service.config.quota_policy(), anonymous_concurrency=service.config.anonymous_concurrency,
+            in_flight={k:b.active for k,b in service.limiter.buckets.items() if k.startswith("anonymous")},
+            rejections=service.limiter.rejections, local_pending_refunds=len(service.pending_refunds))
+        return response(result)
 
     @router.post("/api/key-action")
+    @portal_errors
     async def action(request: Request):
-        try:
-            value = admin(request, True)
-            data = await read_body(request)
-            op = data.get("action")
-            if op == "retry_refunds":
-                await service.retry_refunds()
-                return response({"ok": True})
-            if op not in {"review", "update", "revoke", "reopen"}:
-                raise HTTPException(422, "invalid_action")
-            reason = data.get("reason", "")
-            if not isinstance(reason,str) or not 1<=len(reason.strip())<=1000:
-                raise HTTPException(422, "reason_required")
-            payload = {"action":op, "actor":actor(value), "reason":reason}
-            if op == "review":
-                payload.update(id=identity_id(data.get("id")), decision=data.get("decision"), internal_note=str(data.get("internal_note", ""))[:1000])
-                if payload["decision"] not in {"approve", "reject"}:
-                    raise HTTPException(422,"invalid_decision")
-            else:
-                payload.update(grant_id=identity_id(data.get("grant_id")), version=data.get("version"))
-                if type(payload["version"]) is not int:
-                    raise HTTPException(422,"version_required")
-            if op in {"update","review"}:
-                daily = data.get("daily")
-                if type(daily) is not int or not 1<=daily<=10000000:
-                    raise HTTPException(422,"invalid_quota")
-                payload.update(daily=daily)
-            if op == "update":
-                if data.get("state") not in {"active","paused"}:
-                    raise HTTPException(422,"invalid_state")
-                payload.update(state=data["state"])
-            return response(await service.rpc.call("ds_key_portal", **payload))
-        except HTTPException as exc:
-            return safe_error(exc)
+        value = admin(request, True)
+        data = await read_body(request)
+        op = data.get("action")
+        if op == "retry_refunds":
+            await service.retry_refunds()
+            return response({"ok": True})
+        if op not in {"review", "update", "revoke", "reopen"}:
+            raise HTTPException(422, "invalid_action")
+        reason = data.get("reason", "")
+        if not isinstance(reason,str) or not 1<=len(reason.strip())<=1000:
+            raise HTTPException(422, "reason_required")
+        payload = {"action":op, "actor":actor(value), "reason":reason}
+        if op == "review":
+            payload.update(id=identity_id(data.get("id")), decision=data.get("decision"), internal_note=str(data.get("internal_note", ""))[:1000])
+            if payload["decision"] not in {"approve", "reject"}:
+                raise HTTPException(422,"invalid_decision")
+        else:
+            payload.update(grant_id=identity_id(data.get("grant_id")), version=data.get("version"))
+            if type(payload["version"]) is not int:
+                raise HTTPException(422,"version_required")
+        if op in {"update","review"}:
+            daily = data.get("daily")
+            if type(daily) is not int or not 1<=daily<=10000000:
+                raise HTTPException(422,"invalid_quota")
+            payload.update(daily=daily)
+        if op == "update":
+            if data.get("state") not in {"active","paused"}:
+                raise HTTPException(422,"invalid_state")
+            payload.update(state=data["state"])
+        return response(await service.rpc.call("ds_key_portal", **payload))

@@ -100,7 +100,7 @@ def _positive_int_env(name: str) -> Optional[int]:
     return value if value > 0 else None
 
 
-def _resolve_torch_threads(cpu_count: Optional[int] = None) -> int:
+def _resolve_torch_threads() -> int:
     """Resolve PyTorch intra-op threads for CPU-only Space deployments."""
     override = _positive_int_env('DANBOORU_TORCH_THREADS')
     if override is not None:
@@ -108,7 +108,7 @@ def _resolve_torch_threads(cpu_count: Optional[int] = None) -> int:
     return 3
 
 
-def _resolve_cpu_sem_limit(cpu_count: Optional[int] = None) -> int:
+def _resolve_cpu_sem_limit() -> int:
     """Resolve process-wide CPU task concurrency."""
     override = _positive_int_env('DANBOORU_CPU_CONCURRENCY')
     if override is not None:
@@ -117,7 +117,7 @@ def _resolve_cpu_sem_limit(cpu_count: Optional[int] = None) -> int:
     return 2
 
 
-def _resolve_recommendation_sem_limit(cpu_count: Optional[int] = None) -> int:
+def _resolve_recommendation_sem_limit() -> int:
     """Resolve the lightweight recommendation lane concurrency."""
     override = _positive_int_env('DANBOORU_RECOMMENDATION_CONCURRENCY')
     if override is not None:
@@ -397,7 +397,6 @@ class DanbooruTagger:
         self._load_tag_artist_cooc()
         self._set_startup_status('构建标签索引…')
         self._name_to_idx = {n: i for i, n in enumerate(self.df['name'])}
-        self._tag_names_set: set[str] = set(self._name_to_idx.keys())
         self._set_startup_status('加载标签别名…')
         self._load_tag_aliases()
         self._set_startup_status('预处理检索数据…')
@@ -955,18 +954,6 @@ class DanbooruTagger:
             ),
         )
 
-    async def get_group_candidates_async(
-        self,
-        selected_tags: list[str],
-        show_nsfw: bool = True,
-    ) -> list[dict]:
-        """get_group_candidates() 的异步封装，使用轻量推荐通道。"""
-        return await run_in_slot(
-            self._get_recommendation_sem(), lambda: asyncio.to_thread(
-                self.get_group_candidates, selected_tags, show_nsfw,
-            ),
-        )
-
     async def search_artists_by_tags_async(
         self,
         tags: list[str],
@@ -978,23 +965,6 @@ class DanbooruTagger:
             self._get_recommendation_sem(), lambda: asyncio.to_thread(
                 self.search_artists_by_tags, tags, limit, min_cooc,
             ),
-        )
-
-    async def search_artists_pipeline_async(
-        self,
-        query: str,
-        limit: int = 30,
-        min_cooc: int = 5,
-        target_layers: list[str] | None = None,
-        target_categories: list[str] | None = None,
-    ) -> tuple:
-        """search_artists_pipeline() 的并发安全异步封装。"""
-        return await run_in_slot(
-            self._cpu_slot(), lambda: asyncio.to_thread(
-                self.search_artists_pipeline,
-                query, limit, min_cooc, target_layers, target_categories,
-            ),
-            timeout=120.0,
         )
 
     def _apply_group_expand(self, final: dict[str, TagResult]) -> None:
@@ -1137,7 +1107,6 @@ class DanbooruTagger:
 
         self.max_log_count = float(np.log1p(self.df['post_count'].max()))
         self._name_to_idx = {n: i for i, n in enumerate(self.df['name'])}
-        self._tag_names_set = set(self._name_to_idx.keys())
         self._rebuild_arrays_from_df()
         self._load_groups()
         self._normalize_embeddings()
@@ -1307,12 +1276,12 @@ class DanbooruTagger:
         """
         cleaned = re.sub(r'[,()\[\]{}:]', ' ', chunk)
         raw = [p for p in cleaned.split() if p]
-        tag_set = getattr(self, '_tag_names_set', None)
+        tag_set = self._name_to_idx
         tokens: list[str] = []
         for part in raw:
             low = part.lower()
             # 已知标签直接保留（如用户输入了带下划线的 tag 名）
-            if tag_set and low in tag_set:
+            if low in tag_set:
                 tokens.append(low)
                 continue
             if low in STOP_WORDS:
@@ -1334,12 +1303,12 @@ class DanbooruTagger:
 
         覆盖：连字符→下划线（cat-ears → cat_ears）、复数→单数
         （cats → cat / dresses → dress / bunnies → bunny）。
-        仅在变体落在 _tag_names_set 中才返回，避免 'glass'→'glas' 之类误伤。
+        仅在变体落在 _name_to_idx 中才返回，避免 'glass'→'glas' 之类误伤。
 
         Returns:
             命中的 tag 名；都不命中返回 None。
         """
-        tag_set = getattr(self, '_tag_names_set', None)
+        tag_set = self._name_to_idx
         if not tag_set:
             return None
 
@@ -1364,8 +1333,8 @@ class DanbooruTagger:
         例: ['beam', 'rifle', 'scope'] → 如果 'beam_rifle' 是标签则合并，
              否则保留原样。
         """
-        tag_set = getattr(self, '_tag_names_set', None)
-        if tag_set is None or len(tokens) < 2:
+        tag_set = self._name_to_idx
+        if not tag_set or len(tokens) < 2:
             return tokens
 
         result: list[str] = []
@@ -1678,7 +1647,7 @@ class DanbooruTagger:
         for tag, _, _ in self._artist_top_tags.get(artist, []):
             if len(rows) >= top_n:
                 break
-            idx = self._name_to_idx.get(tag) if self._name_to_idx is not None else None
+            idx = self._name_to_idx.get(tag)
             cn_name = ""
             if idx is not None:
                 if not show_nsfw and self._arr_nsfw is not None and self._arr_nsfw[idx] == '1':
@@ -1890,6 +1859,14 @@ class DanbooruTagger:
             "groups": sorted(self._tag_to_groups.get(tag_name, set())),
         }
 
+    def get_tag_text(self, tag: str) -> tuple[str, str]:
+        idx = self._name_to_idx.get(tag)
+        if idx is None:
+            return '', ''
+        cn = str(self._arr_cn_name[idx] or '') if self._arr_cn_name is not None else ''
+        wiki = str(self._arr_wiki[idx] or '') if self._arr_wiki is not None else ''
+        return cn, wiki
+
     def get_artist_profile(self, artist_name: str, top_n: int = 20,
                            show_nsfw: bool = True) -> dict[str, Any]:
         """Return a resolved artist and their common co-occurring tags."""
@@ -1919,71 +1896,6 @@ class DanbooruTagger:
                 "不是对画风的完整语义描述。"
             ),
         }
-
-    def search_artists_pipeline(
-        self,
-        query: str,
-        limit: int = 30,
-        min_cooc: int = 5,
-        target_layers: list[str] | None = None,
-        target_categories: list[str] | None = None,
-    ) -> tuple[list, list[str], list[str], list[str]]:
-        """画师查找完整管线：自然语言 → 标签搜索 → 提取最佳标签 → 画师查询。
-
-        Returns:
-            (artist_results, seed_tags, found_tags, missing_tags)
-        """
-        if target_layers is None:
-            target_layers = ['英文', '中文扩展词', '释义', '中文核心词']
-        if target_categories is None:
-            target_categories = ['General', 'Character', 'Copyright']
-
-        # Step 1: 自然语言 → 标签搜索
-        tag_request = SearchRequest(
-            query=query,
-            top_k=10,
-            limit=80,
-            popularity_weight=0.15,
-            show_nsfw=True,
-            use_segmentation=True,
-            target_layers=target_layers,
-            target_categories=target_categories,
-        )
-        tag_response = self.search(tag_request)
-
-        if not tag_response.results:
-            return [], [], [], []
-
-        # Step 2: 按 source 分组，每组按分数降序取前 10 个候选，找到能命中画师的第一个
-        tag_artist = self._tag_artist_index
-        source_candidates: dict[str, list[str]] = {}
-        for r in tag_response.results:
-            if r.final_score < 0.45:
-                continue
-            source_candidates.setdefault(r.source, []).append(r.tag)
-
-        seed_tags: list[str] = []
-        seen = set()
-        for candidates in source_candidates.values():
-            for tag in candidates[:10]:
-                tag_lower = tag.strip().lower()
-                if tag_lower in tag_artist and tag_lower not in seen:
-                    seed_tags.append(tag_lower)
-                    seen.add(tag_lower)
-                    break
-
-        if not seed_tags:
-            return [], [], [], []
-
-        # Step 3: 标签 → 画师查找
-        artist_results = self.search_artists_by_tags(seed_tags, limit, min_cooc)
-
-        # 统计 found / missing（seed_tags 中哪些匹配到了画师）
-        matched = {s for r in artist_results for s in r.sources}
-        found_tags = [t for t in seed_tags if t in matched]
-        missing_tags = [t for t in seed_tags if t not in matched]
-
-        return artist_results, seed_tags, found_tags, missing_tags
 
     # ── 共现数据加载 ──────────────────────────────────────────────────────
 
