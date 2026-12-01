@@ -68,7 +68,7 @@ from webui.helpers import (
     format_history_settings,
     format_history_time,
     format_selected_tag_label,
-    format_tag_with_weight,
+    format_prompt_entries,
     get_git_commit,
     group_names_key,
     group_scroll_dom_id,
@@ -229,10 +229,6 @@ def result_to_row(r, nsfw_visible: bool) -> dict:
 
 def apply_nsfw_filter(rows: list[dict], show_nsfw: bool) -> list[dict]:
     return _apply_nsfw_filter(rows, show_nsfw)
-
-
-def _format_tag_with_weight(tag: str, weight: float, fmt: str = 'sdxl') -> str:
-    return format_tag_with_weight(tag, weight, fmt)
 
 
 def _format_selected_tag_label(tag: str, cn_name: str = '') -> str:
@@ -950,17 +946,11 @@ class DanbooruSearchUI:
         self._show_workspace_canonicalization(normalized, f"收藏“{favorite['name']}”")
 
     def _copy_favorite(self, favorite: dict):
-        parts: list[str] = []
-        for item in favorite.get('selected', []):
-            tag = item['tag']
-            if favorite.get('prompt_format') == 'anima' and item.get('origin') in _ARTIST_ORIGINS:
-                tag = f'@{tag}'
-            parts.append(_format_tag_with_weight(
-                tag,
-                item.get('weight', 1.0),
-                favorite.get('prompt_format', 'sdxl'),
-            ))
-        ui.clipboard.write(', '.join(parts))
+        entries = (
+            (item['tag'], item.get('weight', 1.0), item.get('origin') in _ARTIST_ORIGINS)
+            for item in favorite.get('selected', [])
+        )
+        ui.clipboard.write(format_prompt_entries(entries, favorite.get('prompt_format', 'sdxl')))
         ui.notify(f"已复制收藏：{favorite['name']}", type='positive')
 
     def _rename_favorite(self, favorite: dict, parent_dialog):
@@ -2192,20 +2182,16 @@ class DanbooruSearchUI:
 
     def copy_selection(self):
         self._mark_interaction()
-        tags = self._get_selected_tags()
-        parts = []
         artist_tags = (
             set(self._current_artist_rec_tags)
             | set(self._artist_result_tags)
             | set(self._workspace_artist_tags)
         )
-        for t in tags:
-            w = self.tag_weights.get(t, 1.0)
-            if self.prompt_format == 'anima' and t in artist_tags:
-                parts.append(_format_tag_with_weight(f'@{t}', w, self.prompt_format))
-            else:
-                parts.append(_format_tag_with_weight(t, w, self.prompt_format))
-        prompt = ', '.join(parts)
+        entries = (
+            (tag, self.tag_weights.get(tag, 1.0), tag in artist_tags)
+            for tag in self._get_selected_tags()
+        )
+        prompt = format_prompt_entries(entries, self.prompt_format)
         ui.clipboard.write(prompt)
         fmt_label = {'sdxl': 'SDXL', 'nai': 'NAI', 'anima': 'Anima'}.get(self.prompt_format, 'SDXL')
         ui.notify(f'已复制选中标签（{fmt_label} 格式）!', type='positive')

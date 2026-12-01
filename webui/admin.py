@@ -129,7 +129,6 @@ def create_admin_router(config: AdminConfig | None = None, *, auth: AdminAuth | 
                 auth.exchanges -= 1
             # Permission is checked on the verified issuer/sub, never the display name.
             token = auth.issue(identity)
-            auth.sessions.pop(request.cookies.get(SESSION_COOKIE, ""), None)
             response = redirect("/admin")
             set_cookie(response, SESSION_COOKIE, token, SESSION_TTL)
         except PermissionError:

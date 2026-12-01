@@ -1673,35 +1673,30 @@ class DanbooruTagger:
             ))
         return results
 
+    def _artist_top_tag_rows(self, artist: str, top_n: int, show_nsfw: bool) -> list[dict[str, str]]:
+        rows = []
+        for tag, _, _ in self._artist_top_tags.get(artist, []):
+            if len(rows) >= top_n:
+                break
+            idx = self._name_to_idx.get(tag) if self._name_to_idx is not None else None
+            cn_name = ""
+            if idx is not None:
+                if not show_nsfw and self._arr_nsfw is not None and self._arr_nsfw[idx] == '1':
+                    continue
+                if self._arr_cn_name is not None:
+                    cn_name = str(self._arr_cn_name[idx]).split(',', 1)[0].strip()
+            rows.append({"tag": tag, "cn_name": cn_name})
+        return rows
+
     def get_artist_top_tags(self, artist_names: list[str], top_n: int = 10,
                             show_nsfw: bool = True) -> dict[str, list[str]]:
-        """获取画师的 top-N 共现标签（含中文简称）。
-
-        Returns:
-            {artist: [f"{tag} ({cn_short})", ...]}
-        """
-        result: dict[str, list[str]] = {}
+        result = {}
         for artist in artist_names:
-            entries = self._artist_top_tags.get(artist, [])
-            items: list[str] = []
-            for tag, npmi, cooc in entries:
-                if len(items) >= top_n:
-                    break
-                # NSFW 过滤
-                if not show_nsfw and self._name_to_idx is not None and tag in self._name_to_idx:
-                    idx = self._name_to_idx[tag]
-                    if self._arr_nsfw is not None and self._arr_nsfw[idx] == '1':
-                        continue
-                cn_short = ""
-                if self._name_to_idx is not None and tag in self._name_to_idx:
-                    idx = self._name_to_idx[tag]
-                    cn_full = str(self._arr_cn_name[idx]) if self._arr_cn_name is not None else ""
-                    cn_short = cn_full.split(',')[0].strip() if cn_full else ""
-                display = f"{tag}"
-                if cn_short:
-                    display += f" ({cn_short})"
-                items.append(display)
-            result[artist] = items
+            rows = self._artist_top_tag_rows(artist, top_n, show_nsfw)
+            result[artist] = [
+                f"{row['tag']} ({row['cn_name']})" if row['cn_name'] else row['tag']
+                for row in rows
+            ]
         return result
 
     @cached_property
@@ -1912,25 +1907,7 @@ class DanbooruTagger:
                 ),
             }
 
-        top_tags: list[dict[str, str]] = []
-        for tag, _npmi, _cooc in self._artist_top_tags.get(artist, []):
-            if len(top_tags) >= top_n:
-                break
-            if not show_nsfw and self._name_to_idx is not None and tag in self._name_to_idx:
-                idx = self._name_to_idx[tag]
-                if self._arr_nsfw is not None and self._arr_nsfw[idx] == '1':
-                    continue
-
-            cn_short = ""
-            if self._name_to_idx is not None and tag in self._name_to_idx:
-                idx = self._name_to_idx[tag]
-                cn_full = str(self._arr_cn_name[idx]) if self._arr_cn_name is not None else ""
-                cn_short = cn_full.split(',')[0].strip() if cn_full else ""
-            top_tags.append({
-                "tag": tag,
-                "cn_name": cn_short,
-            })
-
+        top_tags = self._artist_top_tag_rows(artist, top_n, show_nsfw)
         return {
             "artist": artist,
             "input": artist_name,
@@ -2076,51 +2053,30 @@ class DanbooruTagger:
         print(f'[Engine] 加载标签-画师共现表 ({path.name})...')
         t0 = time.time()
         try:
-            import math
             df = pd.read_parquet(str(path))
-
-            # 预计算语料库总大小和 tag → post_count 映射
             total_posts = float(max(self.df['post_count'].max(), 7_000_000))
             tag_post_count = dict(zip(self.df['name'], self.df['post_count']))
+            tags = df['tag'].astype(str)
+            artists = df['artist'].astype(str)
+            tag_counts = tags.map(tag_post_count).to_numpy(dtype=np.float64)
+            artist_counts = df['artist_post_count'].to_numpy(dtype=np.int64)
+            counts = df['cooc_count'].to_numpy(dtype=np.int64)
+            capped = np.minimum(np.minimum(tag_counts, artist_counts), counts)
+            rows = np.flatnonzero(capped > 0)
+            numerator = capped[rows] * total_posts / (tag_counts[rows] * artist_counts[rows])
+            positive = numerator > 1
+            rows = rows[positive]
+            probability = capped[rows] / total_posts
+            scores = np.ones(len(rows))
+            below_one = probability < 1
+            scores[below_one] = np.log(numerator[positive][below_one]) / -np.log(probability[below_one])
 
             index: dict[str, list[tuple]] = {}
-            skipped = 0
-            for _, row in df.iterrows():
-                tag = str(row["tag"])
-                artist = str(row["artist"])
-                cooc = int(row["cooc_count"])
-                artist_pc = int(row["artist_post_count"])
-
-                # 获取标签的 post_count
-                tag_pc = tag_post_count.get(tag)
-                if tag_pc is None or tag_pc <= 0:
-                    skipped += 1
-                    continue
-
-                # 即时计算 NPMI（与 get_related 相同算法）
-                cooc_capped = min(float(cooc), float(tag_pc), float(artist_pc))
-                if cooc_capped <= 0:
-                    skipped += 1
-                    continue
-
-                numerator = (cooc_capped * total_posts) / (float(tag_pc) * float(artist_pc))
-                if numerator <= 1.0:
-                    skipped += 1
-                    continue
-
-                pmi = math.log(numerator)
-                p_ab = cooc_capped / total_posts
-                if p_ab >= 1.0:
-                    npmi_val = 1.0
-                else:
-                    npmi_val = pmi / -math.log(p_ab)
-
-                if math.isnan(npmi_val):
-                    skipped += 1
-                    continue
-
-                index.setdefault(tag, []).append(
-                    (artist, npmi_val, cooc, artist_pc))
+            for tag, artist, score, cooc, artist_pc in zip(
+                tags.to_numpy()[rows], artists.to_numpy()[rows], scores, counts[rows], artist_counts[rows],
+            ):
+                index.setdefault(tag, []).append((artist, float(score), int(cooc), int(artist_pc)))
+            skipped = len(df) - len(rows)
 
             self._tag_artist_index = index
 

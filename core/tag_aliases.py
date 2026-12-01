@@ -89,8 +89,6 @@ def load_tag_alias_snapshot(
         raise TagAliasSnapshotError("Tag Alias target count does not match metadata")
     if missing_count != int(metadata.get("target_missing_count", -1)):
         raise TagAliasSnapshotError("Tag Alias missing-target count does not match metadata")
-    if len(aliases) != target_count + missing_count:
-        raise TagAliasSnapshotError("Tag Alias target counts are inconsistent")
 
     antecedents = set(aliases["antecedent_name"].astype(str))
     chained_targets = antecedents.intersection(

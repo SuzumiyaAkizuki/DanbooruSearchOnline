@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Iterable
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 
@@ -173,6 +174,13 @@ def format_tag_with_weight(tag: str, weight: float, fmt: str = 'sdxl') -> str:
     if fmt == 'nai':
         return f'{weight:.1f}::{tag}::'
     return f'({tag}:{weight:.1f})'
+
+
+def format_prompt_entries(entries: Iterable[tuple[str, float, bool]], fmt: str) -> str:
+    return ', '.join(
+        format_tag_with_weight(f'@{tag}' if fmt == 'anima' and is_artist else tag, weight, fmt)
+        for tag, weight, is_artist in entries
+    )
 
 
 def format_selected_tag_label(tag: str, cn_name: str = '') -> str:

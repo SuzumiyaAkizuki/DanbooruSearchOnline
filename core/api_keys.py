@@ -237,15 +237,18 @@ class Limiter:
         changed.set()
 
     def acquire(self, subject, endpoint, *, queue_concurrency=False):
-        now, cost = self.clock(), COSTS[endpoint]
+        if endpoint not in COSTS:
+            raise KeyError(endpoint)
+        now = self.clock()
         anonymous = subject.startswith("anonymous")
         c = self.config
         rate = (c.anonymous_per_minute if anonymous else c.key_per_minute) / 60
         burst = c.anonymous_burst if anonymous else c.key_burst
         if subject not in self.buckets:
+            full_after = max(c.anonymous_burst, c.key_burst) * 60 / min(c.anonymous_per_minute, c.key_per_minute)
+            idle_ttl = max(60, full_after)
             for key, bucket in list(self.buckets.items()):
-                full_after = (max(c.anonymous_burst,c.key_burst)*60 / min(c.anonymous_per_minute,c.key_per_minute))
-                if not bucket.active and now - bucket.at >= max(60,full_after):
+                if not bucket.active and now - bucket.at >= idle_ttl:
                     self.buckets.pop(key)
             if len(self.buckets) >= self.capacity:
                 raise HTTPException(503, "key_limiter_capacity")

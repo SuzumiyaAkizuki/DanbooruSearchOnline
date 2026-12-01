@@ -116,7 +116,7 @@ def _parse_remote_data(raw: bytes | None) -> tuple[int, int, int, int, int, dict
         data = json.loads(raw.decode('utf-8'))
         if not isinstance(data, dict):
             raise ValueError()
-        r_total     = int(data.get('total',     0))
+        r_total     = int(data['total'])
         r_visits    = int(data.get('visits',    BASE_VISITS))
         r_copies    = int(data.get('copies',    BASE_COPIES))
         r_mcp       = int(data.get('mcp',       0))
@@ -145,16 +145,7 @@ def _parse_remote_data(raw: bytes | None) -> tuple[int, int, int, int, int, dict
 
 
 def _read_remote() -> tuple[int, int, int, int, int, dict, list, list]:
-    cfg = get_counter_cfg()
-    if not cfg.available:
-        return 0, BASE_VISITS, BASE_COPIES, 0, 0, {}, [], []
-
-    try:
-        raw = read_bytes(_COUNTER_FILE, cfg)
-        return _parse_remote_data(raw)
-    except Exception as e:
-        print(f'[Counter] 启动读取远端数据异常: {type(e).__name__}')
-        return 0, BASE_VISITS, BASE_COPIES, 0, 0, {}, [], []
+    return _parse_remote_data(read_bytes(_COUNTER_FILE, get_counter_cfg()))
 
 
 def _sync_remote_task(
@@ -231,8 +222,6 @@ async def _perform_sync() -> None:
 async def _sync_pending() -> None:
     global _dirty_count, _dirty_visits, _dirty_copies, _dirty_mcp, _dirty_successes
     global _dirty_keywords, _dirty_bad_cases, _last_sync
-    global _memory_count, _memory_visits, _memory_copies, _memory_mcp, _memory_successes
-    global _memory_keywords, _memory_bad_cases, _memory_history
 
     has_dirty = (
         _dirty_count + _dirty_visits + _dirty_copies + _dirty_mcp + _dirty_successes
@@ -268,17 +257,7 @@ async def _sync_pending() -> None:
 
     if success:
         _last_sync = time.time()
-        _memory_count     = max(_memory_count,     l_total)
-        _memory_visits    = max(_memory_visits,    l_visits)
-        _memory_copies    = max(_memory_copies,    l_copies)
-        _memory_mcp       = max(_memory_mcp,       l_mcp)
-        _memory_successes = max(_memory_successes, l_successes)
-        _memory_keywords.clear()
-        _memory_keywords.update(l_keywords)
-        _memory_bad_cases.clear()
-        _memory_bad_cases.extend(l_bad_cases)
-        _memory_history.clear()
-        _memory_history.extend(l_history)
+        _apply_remote_snapshot(l_total, l_visits, l_copies, l_mcp, l_successes, l_keywords, l_bad_cases, l_history)
     else:
         _dirty_count     += c_adds
         _dirty_visits    += v_adds
@@ -291,27 +270,36 @@ async def _sync_pending() -> None:
 
 # ── 公共 API ──────────────────────────────────────────────────────────────────
 
-async def init():
-    """启动时从 OSS 拉取最新计数，初始化内存状态。"""
+def _apply_remote_snapshot(total, visits, copies, mcp, successes, keywords, bad_cases, history):
     global _memory_count, _memory_visits, _memory_copies, _memory_mcp, _memory_successes
-    global _memory_keywords, _memory_bad_cases, _memory_history, _last_sync
+    _memory_count = max(_memory_count, total + _dirty_count)
+    _memory_visits = max(_memory_visits, visits + _dirty_visits)
+    _memory_copies = max(_memory_copies, copies + _dirty_copies)
+    _memory_mcp = max(_memory_mcp, mcp + _dirty_mcp)
+    _memory_successes = max(_memory_successes, successes + _dirty_successes)
+    _memory_keywords.clear()
+    _memory_keywords.update(keywords)
+    _memory_keywords.update(_dirty_keywords)
+    _memory_bad_cases[:] = (_dirty_bad_cases + bad_cases)[:MAX_BAD_CASES]
+    _memory_history[:] = history
 
+
+async def init():
+    await _sync.run(_load_initial_snapshot, wait=True)
+
+
+async def _load_initial_snapshot():
+    global _last_sync
     cfg = get_counter_cfg()
     if not cfg.available:
         print(f'[Counter] 计数器未配置（platform={cfg.platform}），仅使用内存计数。')
         return
-
-    loop = asyncio.get_running_loop()
-    (
-        _memory_count, _memory_visits, _memory_copies, _memory_mcp, _memory_successes,
-        r_keys, r_bad_cases, r_history,
-    ) = await loop.run_in_executor(None, _read_remote)
-
-    _memory_keywords.update(r_keys)
-    _memory_bad_cases.clear()
-    _memory_bad_cases.extend(r_bad_cases)
-    _memory_history.clear()
-    _memory_history.extend(r_history)
+    try:
+        snapshot = await asyncio.to_thread(_read_remote)
+    except Exception as exc:
+        print(f'[Counter] 读取历史计数失败，保留本地增量：{type(exc).__name__}')
+        return
+    _apply_remote_snapshot(*snapshot)
     _last_sync = time.time()
     print(
         f'[Counter] 初始化完成（{cfg.platform}）：搜索={_memory_count}, MCP={_memory_mcp}, '
