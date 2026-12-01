@@ -8,6 +8,13 @@ from dataclasses import dataclass, field
 MAX_INPUT_TAGS = 128
 MAX_INPUT_TAG_LENGTH = 256
 
+SEARCH_MODE_PRESETS = {
+    'precise_lookup': dict(top_k=10, limit=10, popularity_weight=0.15, use_segmentation=False, group_mode='off', max_per_group=2),
+    'concept_explore': dict(top_k=80, limit=80, popularity_weight=0.15, use_segmentation=True, group_mode='expand', max_per_group=2),
+    'subject_describe': dict(top_k=20, limit=20, popularity_weight=0.15, use_segmentation=False, group_mode='off', max_per_group=2),
+    'full_scene': dict(top_k=5, limit=80, popularity_weight=0.15, use_segmentation=True, group_mode='diverse', max_per_group=2),
+}
+
 @dataclass
 class TagResult:
     """单条标签搜索结果。"""
@@ -67,6 +74,7 @@ class SearchRequest:
     )
     group_mode: str = "off"        # "off" / "expand" / "diverse"
     max_per_group: int = 2         # 仅 diverse 模式生效
+    retain_nsfw_results: bool = False
 
 
 @dataclass

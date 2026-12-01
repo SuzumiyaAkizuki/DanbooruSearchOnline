@@ -1633,6 +1633,7 @@ class DanbooruSearchUI:
                 target_categories=target_cats_list,
                 group_mode=self.input_group_mode.value if self.input_group_mode else 'off',
                 max_per_group=int(self.input_max_per_group.value) if self.input_max_per_group else 2,
+                retain_nsfw_results=True,
             )
             response = await tagger.search_async(request)
             await telemetry.record_timing(
@@ -2224,18 +2225,7 @@ class DanbooruSearchUI:
             ui.notify('暂无标签可复制', type='warning')
 
     def _feedback_settings(self) -> dict:
-        return {
-            'top_k': int(self.input_top_k.value) if self.input_top_k else None,
-            'limit': int(self.input_limit.value) if self.input_limit else None,
-            'popularity_weight': float(self.input_weight.value) if self.input_weight else None,
-            'show_nsfw': self.input_nsfw.value if self.input_nsfw else None,
-            'use_segmentation': self.input_segment.value if self.input_segment else None,
-            'search_mode': self.input_search_mode.value if self.input_search_mode else '自定义',
-            'target_layers': [key for key, enabled in self.selected_layers.items() if enabled],
-            'target_categories': [key for key, enabled in self.selected_cats.items() if enabled],
-            'group_mode': self.input_group_mode.value if self.input_group_mode else 'off',
-            'max_per_group': int(self.input_max_per_group.value) if self.input_max_per_group else 2,
-        }
+        return current_search_settings(self, for_feedback=True)
 
     def report_bad_case(self):
         from platform_utils import PLATFORM

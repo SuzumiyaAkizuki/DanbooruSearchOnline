@@ -7,6 +7,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from .tag_names import normalize_danbooru_name
 from .workspace import clone_workspace, utc_now_iso
 
 
@@ -197,9 +198,7 @@ def parse_prompt_text(text: str) -> list[ParsedPromptToken]:
 
 
 def _normalized_compare_name(value: str) -> str:
-    text = str(value or "").strip().lower()
-    text = re.sub(r"[\s\-]+", "_", text)
-    return re.sub(r"_+", "_", text).strip("_")
+    return normalize_danbooru_name(value, strip_artist_prefix=False)
 
 
 def resolve_prompt_text(

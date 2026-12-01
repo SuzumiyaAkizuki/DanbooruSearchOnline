@@ -2,6 +2,7 @@
 
 import os
 
+from core.models import SEARCH_MODE_PRESETS as CORE_SEARCH_MODE_PRESETS
 from core.ui_text import announcement_version, load_ui_text
 from core.workspace import (
     ARTIST_SELECTION_ORIGINS,
@@ -62,10 +63,10 @@ RECOMMENDATION_DEBOUNCE_SECONDS = 0.1
 WORKSPACE_SAVE_DEBOUNCE_SECONDS = 0.3
 
 SEARCH_MODE_PRESETS: dict[str, dict] = {
-    '精确查词': {'top_k': 20, 'limit': 10, 'popularity_weight': 0.15, 'use_segmentation': False, 'group_mode': 'off', 'max_per_group': 2},
-    '概念扩展': {'top_k': 80, 'limit': 80, 'popularity_weight': 0.15, 'use_segmentation': True, 'group_mode': 'expand', 'max_per_group': 2},
-    '描述查词': {'top_k': 20, 'limit': 20, 'popularity_weight': 0.15, 'use_segmentation': False, 'group_mode': 'off', 'max_per_group': 2},
-    '完整场景': {'top_k': 5, 'limit': 80, 'popularity_weight': 0.15, 'use_segmentation': True, 'group_mode': 'diverse', 'max_per_group': 2},
+    '精确查词': CORE_SEARCH_MODE_PRESETS['precise_lookup'],
+    '概念扩展': CORE_SEARCH_MODE_PRESETS['concept_explore'],
+    '描述查词': CORE_SEARCH_MODE_PRESETS['subject_describe'],
+    '完整场景': CORE_SEARCH_MODE_PRESETS['full_scene'],
 }
 SEARCH_MODE_OPTIONS = ['自定义'] + list(SEARCH_MODE_PRESETS)
 ARTIST_ORIGINS = set(ARTIST_SELECTION_ORIGINS)

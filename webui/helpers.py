@@ -73,6 +73,8 @@ def sanitize_restored_config(cfg: dict) -> dict:
         safe['prompt_format'] = cfg['prompt_format']
     if cfg.get('search_mode') in SEARCH_MODE_OPTIONS:
         safe['search_mode'] = cfg['search_mode']
+    if safe.get('search_mode') == '精确查词' and safe.get('top_k') == 20:
+        safe['top_k'] = SEARCH_MODE_PRESETS['精确查词']['top_k']
     if cfg.get('group_mode') in ('off', 'expand', 'diverse'):
         safe['group_mode'] = cfg['group_mode']
     if isinstance(cfg.get('rows_per_page'), int) and cfg['rows_per_page'] in {0, 5, 7, 10, 15, 20, 25, 50}:

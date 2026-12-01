@@ -60,10 +60,10 @@ async def cmd_related(args):
     results = await asyncio.to_thread(
         tagger.get_related,
         seed_tags,
-        set(seed_tags),   # exclude 种子标签自身
-        args.limit,
-        not args.no_nsfw,
-        not args.no_group_expansion,
+        exclude=set(seed_tags),
+        limit=args.limit,
+        show_nsfw=not args.no_nsfw,
+        target_categories=set(args.categories) if args.categories else None,
     )
 
     if not results:
@@ -75,13 +75,11 @@ async def cmd_related(args):
     print(f"{'='*60}")
 
     # 输出逗号分隔的标签串（方便直接复制使用）
-    tag_list = [r.tag for r in results if not (r.nsfw == '1' and args.no_nsfw)]
+    tag_list = [r.tag for r in results]
     print(f"推荐标签：\n  {', '.join(tag_list)}\n")
 
     # 明细表
     for r in results:
-        if r.nsfw == '1' and args.no_nsfw:
-            continue
         nsfw_mark   = "🔴" if r.nsfw == '1' else "🟢"
         sources_str = f"  ← {', '.join(r.sources)}" if args.show_sources else ""
         print(
@@ -138,8 +136,11 @@ async def main():
     p_related.add_argument('--limit',        type=int, default=50, help='推荐结果上限（默认 50）')
     p_related.add_argument('--no-nsfw',      action='store_true',  help='过滤 NSFW 内容')
     p_related.add_argument('--show-sources', action='store_true',  help='显示每条推荐由哪个种子触发')
-    p_related.add_argument('--no-group-expansion', action='store_true',
-                            help='关闭 group 同类扩展（默认开启）')
+    p_related.add_argument(
+        '--categories', nargs='+', choices=['General', 'Character', 'Copyright', 'Artist', 'Meta'],
+        help='筛选推荐的标签类别，支持多选。',
+    )
+    p_related.add_argument('--no-group-expansion', action='store_true', help=argparse.SUPPRESS)
 
     args = parser.parse_args()
     if args.cmd == 'search':

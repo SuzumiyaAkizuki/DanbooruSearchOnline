@@ -31,8 +31,8 @@ from pydantic import Field
 from anyio import BrokenResourceError, ClosedResourceError
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
-from core.engine import DanbooruTagger, run_in_slot
-from core.models import MAX_INPUT_TAGS, MAX_INPUT_TAG_LENGTH, SearchRequest
+from core.engine import DanbooruTagger, resolve_tags_batch_async
+from core.models import MAX_INPUT_TAGS, MAX_INPUT_TAG_LENGTH, SEARCH_MODE_PRESETS, SearchRequest
 from core.prompt_formats import ArtProfile, PROMPT_FORMATS, get_prompt_format
 from core.moss_prompt import compile_prompt as _compile_moss_prompt, centered_box as _centered_moss_box
 from core.runtime_diagnostics import install_mcp_diagnostics
@@ -101,27 +101,12 @@ mcp = FastMCP(
 install_mcp_diagnostics(mcp._mcp_server)
 
 
-def _resolve_canonical_tags(tagger: DanbooruTagger, tags: list[str]) -> tuple[list[str], list[str], dict[str, str], dict[str, list[str]]]:
-    """轻量解析 canonical tag 名，不调用语义搜索。"""
-    resolved_tags: list[str] = []
-    invalid_tags: list[str] = []
-    corrections: dict[str, str] = {}
-    candidates: dict[str, list[str]] = {}
-
-    for raw_tag in tags:
-        resolved = tagger.resolve_tag_name(raw_tag)
-        tag = resolved.get("tag")
-        if tag:
-            resolved_tags.append(tag)
-            if tag != raw_tag:
-                corrections[raw_tag] = tag
-            continue
-
-        invalid_tags.append(raw_tag)
-        if resolved.get("candidates"):
-            candidates[raw_tag] = resolved["candidates"]
-
-    return resolved_tags, invalid_tags, corrections, candidates
+_CATEGORY_MAP = {
+    "all": ["General", "Character", "Copyright", "Artist", "Meta"],
+    "general": ["General"],
+    "character": ["Character"],
+    "copyright": ["Copyright"],
+}
 
 
 @mcp.tool()
@@ -198,20 +183,7 @@ JSON 对象，包含 prompt（逗号分隔 tag）、keywords、results。
 当 include_wiki=True 时额外包含 wiki。
     """
     await telemetry.increment("mcp_search_tags")
-    _SEARCH_MODE_PRESETS: dict[str, dict] = {
-        "precise_lookup":   {"top_k": 10, "limit": 10, "popularity_weight": 0.15, "use_segmentation": False, "group_mode": "off",    "max_per_group": 2},
-        "concept_explore":  {"top_k": 80, "limit": 80, "popularity_weight": 0.15, "use_segmentation": True,  "group_mode": "expand",  "max_per_group": 2},
-        "subject_describe": {"top_k": 20, "limit": 20, "popularity_weight": 0.15, "use_segmentation": False, "group_mode": "off",    "max_per_group": 2},
-        "full_scene":       {"top_k": 5,  "limit": 80, "popularity_weight": 0.15, "use_segmentation": True,  "group_mode": "diverse", "max_per_group": 2},
-    }
-    preset = _SEARCH_MODE_PRESETS.get(search_mode, _SEARCH_MODE_PRESETS["full_scene"])
-
-    _CATEGORY_MAP: dict[str, list[str]] = {
-        "all":       ["General", "Character", "Copyright", "Artist", "Meta"],
-        "general":   ["General"],
-        "character": ["Character"],
-        "copyright": ["Copyright"],
-    }
+    preset = SEARCH_MODE_PRESETS.get(search_mode, SEARCH_MODE_PRESETS["full_scene"])
     target_categories = _CATEGORY_MAP.get(
         category,
         _CATEGORY_MAP["all"],
@@ -220,14 +192,9 @@ JSON 对象，包含 prompt（逗号分隔 tag）、keywords、results。
     tagger = await DanbooruTagger.get_instance()
     request = SearchRequest(
         query=query,
-        top_k=preset["top_k"],
-        limit=preset["limit"],
-        popularity_weight=preset["popularity_weight"],
         show_nsfw=show_nsfw,
-        use_segmentation=preset["use_segmentation"],
         target_categories=target_categories,
-        group_mode=preset["group_mode"],
-        max_per_group=preset["max_per_group"],
+        **preset,
     )
     try:
         response = await tagger.search_async(request)
@@ -332,23 +299,13 @@ JSON 对象，results 按聚合 NPMI 分数降序排序。每个结果包含：
     await telemetry.increment("mcp_get_related_tags")
     tagger = await DanbooruTagger.get_instance()
 
-    corrected_tags, invalid_tags, corrections, candidates = await run_in_slot(
-        DanbooruTagger._get_recommendation_sem(),
-        lambda: asyncio.to_thread(_resolve_canonical_tags, tagger, tags),
-    )
-
-    if not corrected_tags:
-        payload = {
-            "error": "所有传入的标签均不存在于标签表中",
-            "invalid_tags": invalid_tags,
-        }
-        if candidates:
-            payload["candidates"] = candidates
-        return json.dumps(payload, ensure_ascii=False, indent=2)
+    resolved = await resolve_tags_batch_async(tagger, tags)
+    if not resolved.tags:
+        return json.dumps(resolved.error_payload(), ensure_ascii=False, indent=2)
 
     results = await tagger.get_related_async(
-        corrected_tags,
-        set(corrected_tags),
+        resolved.tags,
+        set(resolved.tags),
         limit,
         show_nsfw,
     )
@@ -368,17 +325,7 @@ JSON 对象，results 按聚合 NPMI 分数降序排序。每个结果包含：
             item["wiki"] = r.wiki
         output.append(item)
 
-    payload = {"results": output}
-    if corrections:
-        correction_notes = [
-            f"{bad} → {good}" for bad, good in corrections.items()
-        ]
-        payload = {
-            "correction_note": "标签拼写错误，已经纠错: " + ", ".join(correction_notes),
-            "corrections": corrections,
-            "results": output,
-        }
-
+    payload = {**resolved.correction_fields(), "results": output}
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
 
@@ -421,22 +368,12 @@ async def get_artist_recommendations(
     if not tags:
         return json.dumps({"error": "tags 列表不能为空"}, ensure_ascii=False, indent=2)
 
-    corrected_tags, invalid_tags, corrections, candidates = await run_in_slot(
-        DanbooruTagger._get_recommendation_sem(),
-        lambda: asyncio.to_thread(_resolve_canonical_tags, tagger, tags),
-    )
-
-    if not corrected_tags:
-        payload = {
-            "error": "所有传入的标签均不存在于标签表中",
-            "invalid_tags": invalid_tags,
-        }
-        if candidates:
-            payload["candidates"] = candidates
-        return json.dumps(payload, ensure_ascii=False, indent=2)
+    resolved = await resolve_tags_batch_async(tagger, tags)
+    if not resolved.tags:
+        return json.dumps(resolved.error_payload(), ensure_ascii=False, indent=2)
 
     results = await tagger.search_artists_by_tags_async(
-        corrected_tags, limit=limit, min_cooc=min_cooc,
+        resolved.tags, limit=limit, min_cooc=min_cooc,
     )
 
     # 获取每个画师最常画的标签
@@ -459,17 +396,7 @@ async def get_artist_recommendations(
     await counter.increment_success()
     await counter.increment_mcp()
 
-    payload = {"results": output}
-    if corrections:
-        correction_notes = [
-            f"{bad} → {good}" for bad, good in corrections.items()
-        ]
-        payload = {
-            "correction_note": "标签拼写错误，已经纠错: " + ", ".join(correction_notes),
-            "corrections": corrections,
-            "results": output,
-        }
-
+    payload = {**resolved.correction_fields(), "results": output}
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
 

@@ -42,7 +42,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from core.engine import DanbooruTagger, run_in_slot
+from core.engine import DanbooruTagger, resolve_tags_batch_async
 from core.models import MAX_INPUT_TAGS, MAX_INPUT_TAG_LENGTH, SearchRequest, SearchResponse
 from core.prompt_formats import ArtProfile, PROMPT_FORMATS, get_prompt_format
 from core.moss_prompt import compile_prompt as _compile_moss_prompt, centered_box as _centered_moss_box
@@ -164,42 +164,6 @@ class ArtistIn(BaseModel):
     limit: int = Field(30, ge=1, le=100)
     min_cooc: int = Field(3, ge=1, le=100)
     show_nsfw: bool = True
-
-
-async def _correct_tags(tagger: DanbooruTagger, tags: list[str]) -> tuple[list[str], list[str], dict[str, str]]:
-    """Resolve input tags through the deterministic canonical-tag resolver."""
-    def resolve_batch():
-        corrected_tags: list[str] = []
-        invalid_tags: list[str] = []
-        corrections: dict[str, str] = {}
-
-        for raw_tag in tags:
-            resolved = tagger.resolve_tag_name(raw_tag)
-            canonical = resolved.get("tag")
-            if canonical:
-                corrected_tags.append(canonical)
-                if canonical != raw_tag:
-                    corrections[raw_tag] = canonical
-            else:
-                invalid_tags.append(raw_tag)
-
-        return corrected_tags, invalid_tags, corrections
-
-    return await run_in_slot(
-        DanbooruTagger._get_recommendation_sem(), lambda: asyncio.to_thread(resolve_batch),
-    )
-
-
-def _with_corrections(results: list[dict[str, Any]], corrections: dict[str, str]) -> dict[str, Any]:
-    if not corrections:
-        return {"results": results, "api_key_notice": API_KEY_NOTICE}
-    correction_notes = [f"{bad} → {good}" for bad, good in corrections.items()]
-    return {
-        "correction_note": "标签拼写错误，已经纠错: " + ", ".join(correction_notes),
-        "corrections": corrections,
-        "results": results,
-        "api_key_notice": API_KEY_NOTICE,
-    }
 
 
 # ── FastAPI 子应用（挂载到 NiceGUI 的 /api 路径下）──
@@ -410,7 +374,7 @@ async def search(body: SearchIn, http_request: Request = None) -> SearchOut:
     await counter.increment_success()
 
     return SearchOut(
-        tags_all=response.tags_all,
+        tags_all=response.tags_all if body.show_nsfw else response.tags_sfw,
         tags_sfw=response.tags_sfw,
         results=[
             TagOut(**vars(result)) for result in response.results
@@ -434,16 +398,12 @@ async def related(body: RelatedIn, http_request: Request = None) -> dict[str, An
     await telemetry.increment("rest_related")
     traffic_attribution.note_safe_parameters(limit=body.limit)
     tagger = await DanbooruTagger.get_instance()
-    corrected_tags, invalid_tags, corrections = await _correct_tags(tagger, body.tags)
-    if not corrected_tags:
-        return {
-            "error": "所有传入的标签均不存在于标签表中",
-            "invalid_tags": invalid_tags,
-            "api_key_notice": API_KEY_NOTICE,
-        }
+    resolved = await resolve_tags_batch_async(tagger, body.tags)
+    if not resolved.tags:
+        return {**resolved.error_payload(), "api_key_notice": API_KEY_NOTICE}
     results = await engine_call(tagger, "get_related",
-        corrected_tags,
-        set(corrected_tags),
+        resolved.tags,
+        set(resolved.tags),
         body.limit,
         body.show_nsfw,
         set(body.target_categories) if body.target_categories is not None else None,
@@ -463,7 +423,7 @@ async def related(body: RelatedIn, http_request: Request = None) -> dict[str, An
         item["wiki"] = result.wiki
         output.append(item)
 
-    return _with_corrections(output, corrections)
+    return {**resolved.correction_fields(), "results": output, "api_key_notice": API_KEY_NOTICE}
 
 
 @app.post("/artists")
@@ -482,16 +442,12 @@ async def artists(body: ArtistIn, http_request: Request = None) -> dict[str, Any
     if not body.tags:
         return {"error": "tags 列表不能为空", "api_key_notice": API_KEY_NOTICE}
 
-    corrected_tags, invalid_tags, corrections = await _correct_tags(tagger, body.tags)
-    if not corrected_tags:
-        return {
-            "error": "所有传入的标签均不存在于标签表中",
-            "invalid_tags": invalid_tags,
-            "api_key_notice": API_KEY_NOTICE,
-        }
+    resolved = await resolve_tags_batch_async(tagger, body.tags)
+    if not resolved.tags:
+        return {**resolved.error_payload(), "api_key_notice": API_KEY_NOTICE}
 
     results = await engine_call(tagger, "search_artists_by_tags",
-        corrected_tags, limit=body.limit, min_cooc=body.min_cooc,
+        resolved.tags, limit=body.limit, min_cooc=body.min_cooc,
     )
     artist_names = [result.artist for result in results]
     top_tags_map = tagger.get_artist_top_tags(artist_names, show_nsfw=body.show_nsfw)
@@ -509,7 +465,7 @@ async def artists(body: ArtistIn, http_request: Request = None) -> dict[str, Any
         }
         for result in results
     ]
-    return _with_corrections(output, corrections)
+    return {**resolved.correction_fields(), "results": output, "api_key_notice": API_KEY_NOTICE}
 
 
 @app.get("/health")

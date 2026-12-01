@@ -12,15 +12,16 @@ DanbooruTagger 核心引擎
 from __future__ import annotations
 
 import asyncio
-import difflib
 import json
 import os
 import re
 import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager
+from functools import cached_property
 from pathlib import Path
 from datetime import datetime
+from threading import Lock
 from typing import Any, Optional
 
 import jieba
@@ -32,6 +33,14 @@ from safetensors import safe_open
 from sentence_transformers import SentenceTransformer
 
 from .models import SearchRequest, SearchResponse, TagResult
+from .tag_names import (
+    NameIndex,
+    TagBatchResolution,
+    compact_name,
+    normalize_danbooru_name,
+    resolve_tag_names,
+    singular_forms,
+)
 from .work_queue import PrioritySemaphore
 from .ui_performance import measure, record as record_ui_timing
 from .tag_aliases import (
@@ -71,6 +80,13 @@ async def run_in_slot(slot, work, *, timeout: float | None = None):
     task.add_done_callback(done)
     # 只取消等待者，不能取消正在持有槽位的计算任务。
     return await asyncio.wait_for(asyncio.shield(task), timeout)
+
+
+async def resolve_tags_batch_async(tagger: DanbooruTagger, tags: list[str]) -> TagBatchResolution:
+    return await run_in_slot(
+        DanbooruTagger._get_recommendation_sem(),
+        lambda: asyncio.to_thread(resolve_tag_names, tags, tagger.resolve_tag_name),
+    )
 
 
 def _positive_int_env(name: str) -> Optional[int]:
@@ -120,23 +136,26 @@ class LRUCache:
     def __init__(self, maxsize: int):
         self._cache: OrderedDict[Any, Any] = OrderedDict()
         self._maxsize = maxsize
+        self._lock = Lock()
 
     def get(self, key: Any) -> Any:
-        if key not in self._cache:
-            return None
-        self._cache.move_to_end(key)
-        return self._cache[key]
+        with self._lock:
+            if key not in self._cache:
+                return None
+            self._cache.move_to_end(key)
+            return self._cache[key]
 
     def put(self, key: Any, value: Any) -> None:
-        if key in self._cache:
-            self._cache.move_to_end(key)
-        else:
-            if len(self._cache) >= self._maxsize:
+        with self._lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+            elif len(self._cache) >= self._maxsize:
                 self._cache.popitem(last=False)
-        self._cache[key] = value
+            self._cache[key] = value
 
     def __len__(self) -> int:
-        return len(self._cache)
+        with self._lock:
+            return len(self._cache)
 
 
 # ──────────────────────────────────────────────
@@ -414,11 +433,24 @@ class DanbooruTagger:
         self._arr_cn_name    = self.df['cn_name'].to_numpy()
         self._arr_category   = self.df['category'].astype(str).to_numpy()
         self._arr_nsfw       = self.df['nsfw'].astype(str).to_numpy()
+        self.__dict__.pop('_search_nsfw_mask', None)
+        self._tag_name_index = NameIndex(self._name_to_idx)
         self._arr_wiki       = self.df['wiki'].astype(str).to_numpy()
         self._arr_post_count = self.df['post_count'].to_numpy()
         # 预算热度归一化分，避免 search 中每次 np.log1p
         max_log = self.max_log_count if self.max_log_count > 0 else 1.0
         self._arr_pop_score  = np.log1p(self._arr_post_count) / max_log
+
+    @cached_property
+    def _search_nsfw_mask(self) -> np.ndarray:
+        mask = self._arr_nsfw == '1'
+        # Alias 在结果中显示为规范标签，召回时采用规范标签的 NSFW 标记。
+        for alias_name, alias in self._tag_aliases.items():
+            alias_idx = self._name_to_idx.get(alias_name)
+            target_idx = self._name_to_idx.get(alias.consequent_name)
+            if alias_idx is not None and target_idx is not None:
+                mask[alias_idx] = self._arr_nsfw[target_idx] == '1'
+        return mask
 
     def _pull_cloud_files(self) -> None:
         """
@@ -506,7 +538,8 @@ class DanbooruTagger:
             request.top_k,
             request.limit,
             request.popularity_weight,
-            request.show_nsfw,
+            request.show_nsfw or request.retain_nsfw_results,
+            request.show_nsfw if 'artist' in request.target_layers else None,
             request.use_segmentation,
             tuple(sorted(request.target_layers)),
             tuple(sorted(request.target_categories)),
@@ -578,6 +611,9 @@ class DanbooruTagger:
         w_pop       = request.popularity_weight
 
         final: dict[str, TagResult] = {}
+        nsfw_mask = None
+        if active_layers and not request.show_nsfw and not request.retain_nsfw_results:
+            nsfw_mask = torch.as_tensor(self._search_nsfw_mask, device=q_emb.device)
 
         # 按 layer 批量做矩阵乘 + topk，合并 Q×L=20 次小调用为 L=4 次大调用
         for ln, attr, _ in _LAYER_SPEC:
@@ -592,6 +628,8 @@ class DanbooruTagger:
             k_max = min(k_max, emb_matrix.shape[0])
 
             scores = q_emb @ emb_matrix.T                       # (Q, N)
+            if nsfw_mask is not None:
+                scores.masked_fill_(nsfw_mask, float('-inf'))
             top_v, top_i = scores.topk(k_max, dim=1)            # (Q, k_max)
             top_v_list = top_v.tolist()
             top_i_list = top_i.tolist()
@@ -1313,18 +1351,8 @@ class DanbooruTagger:
                 return hyphen_normalized
             bases.append(hyphen_normalized)
 
-        # 对每个基串尝试复数还原（按"剥离短→长"顺序，避免 houses→hous 误判）
         for base in bases:
-            if base.endswith('s') and len(base) > 1:
-                v = base[:-1]
-                if v in tag_set:
-                    return v
-            if base.endswith('es') and len(base) > 2:
-                v = base[:-2]
-                if v in tag_set:
-                    return v
-            if base.endswith('ies') and len(base) > 3:
-                v = base[:-3] + 'y'
+            for v in singular_forms(base):
                 if v in tag_set:
                     return v
         return None
@@ -1676,43 +1704,28 @@ class DanbooruTagger:
             result[artist] = items
         return result
 
-    @staticmethod
-    def _normalize_danbooru_name(name: str) -> str:
-        """Normalize user-entered tag or artist names toward Danbooru form."""
-        text = str(name or "").strip().lower()
-        if text.startswith("@"):
-            text = text[1:].strip()
-        text = re.sub(r"[\s\-]+", "_", text)
-        text = re.sub(r"_+", "_", text)
-        return text.strip("_")
+    @cached_property
+    def _tag_name_index(self) -> NameIndex:
+        return NameIndex(self._name_to_idx)
 
-    @staticmethod
-    def _compact_artist_key(name: str) -> str:
-        return re.sub(r"[\W_]+", "", str(name or "").lower())
+    @cached_property
+    def _artist_name_index(self) -> NameIndex:
+        return NameIndex(self._artist_top_tags)
 
     def search_artist_rows(
         self, query: str, limit: int = 20, show_nsfw: bool = True,
     ) -> list[TagResult]:
         """Return up to three artist rows ranked by compact-name similarity."""
-        normalized = self._normalize_danbooru_name(query)
-        compact_query = self._compact_artist_key(normalized)
+        compact_query = compact_name(normalize_danbooru_name(query))
         if not compact_query:
             return []
 
-        ranked_matches: list[tuple[float, int, str]] = []
-        for artist in sorted(self._artist_top_tags.keys()):
-            similarity = difflib.SequenceMatcher(
-                None,
-                compact_query,
-                self._compact_artist_key(artist),
-            ).ratio()
-            if similarity < _ARTIST_FUZZY_CUTOFF:
-                continue
-            ranked_matches.append((
-                float(similarity),
-                int(self._artist_post_count.get(artist, 0)),
-                artist,
-            ))
+        ranked_matches = [
+            (similarity, int(self._artist_post_count.get(artist, 0)), artist)
+            for artist, similarity in self._artist_name_index.compact_similarities(
+                compact_query, _ARTIST_FUZZY_CUTOFF,
+            )
+        ]
 
         ranked_matches.sort(key=lambda item: (-item[0], -item[1], item[2]))
         max_results = max(0, min(int(limit), _ARTIST_SEARCH_MAX_RESULTS))
@@ -1741,8 +1754,8 @@ class DanbooruTagger:
 
     def resolve_artist_name(self, artist_name: str) -> dict[str, Any]:
         """Resolve a user-entered artist name to the artist co-occurrence index."""
-        artists = set(self._artist_top_tags.keys())
-        normalized = self._normalize_danbooru_name(artist_name)
+        artists = self._artist_top_tags
+        normalized = normalize_danbooru_name(artist_name)
 
         if artist_name in artists:
             return {
@@ -1758,11 +1771,7 @@ class DanbooruTagger:
                 "candidates": [],
             }
 
-        compact_query = self._compact_artist_key(artist_name)
-        compact_map: dict[str, list[str]] = {}
-        for artist in artists:
-            compact_map.setdefault(self._compact_artist_key(artist), []).append(artist)
-        compact_matches = compact_map.get(compact_query, [])
+        compact_matches = self._artist_name_index.compact_names.get(compact_name(artist_name), [])
         if len(compact_matches) == 1:
             return {
                 "artist": compact_matches[0],
@@ -1776,12 +1785,7 @@ class DanbooruTagger:
                 "candidates": sorted(compact_matches)[:10],
             }
 
-        close = difflib.get_close_matches(
-            normalized,
-            sorted(artists),
-            n=5,
-            cutoff=_ARTIST_FUZZY_CUTOFF,
-        )
+        close = self._artist_name_index.close_matches(normalized, _ARTIST_FUZZY_CUTOFF)
         if len(close) == 1:
             return {
                 "artist": close[0],
@@ -1796,8 +1800,8 @@ class DanbooruTagger:
 
     def resolve_tag_name(self, tag_name: str) -> dict[str, Any]:
         """Resolve a user-entered tag name to the canonical tag index without semantic search."""
-        tags = set(self._name_to_idx.keys())
-        normalized = self._normalize_danbooru_name(tag_name)
+        tags = self._name_to_idx
+        normalized = normalize_danbooru_name(tag_name)
 
         if tag_name in tags:
             return {
@@ -1840,18 +1844,15 @@ class DanbooruTagger:
                 "matched_by": "plural_exact",
                 "candidates": [],
             }
-        if normalized.endswith("s") and normalized[:-1] in tags:
-            return {
-                "tag": normalized[:-1],
-                "matched_by": "singular_exact",
-                "candidates": [],
-            }
+        for singular in singular_forms(normalized):
+            if singular in tags:
+                return {
+                    "tag": singular,
+                    "matched_by": "singular_exact",
+                    "candidates": [],
+                }
 
-        compact_query = self._compact_artist_key(tag_name)
-        compact_map: dict[str, list[str]] = {}
-        for tag in tags:
-            compact_map.setdefault(self._compact_artist_key(tag), []).append(tag)
-        compact_matches = compact_map.get(compact_query, [])
+        compact_matches = self._tag_name_index.compact_names.get(compact_name(tag_name), [])
         if len(compact_matches) == 1:
             return {
                 "tag": compact_matches[0],
@@ -1865,7 +1866,7 @@ class DanbooruTagger:
                 "candidates": sorted(compact_matches)[:10],
             }
 
-        close = difflib.get_close_matches(normalized, sorted(tags), n=5, cutoff=0.78)
+        close = self._tag_name_index.close_matches(normalized, 0.78)
         if len(close) == 1:
             return {
                 "tag": close[0],
@@ -2136,6 +2137,7 @@ class DanbooruTagger:
                 entries.sort(key=lambda x: -x[1])
             self._artist_top_tags = artist_tags
             self._artist_post_count = artist_post_count
+            self._artist_name_index = NameIndex(artist_tags)
 
             print(
                 f'[Engine] 标签-画师共现表加载完成，{len(index):,} 个标签，'
@@ -2156,6 +2158,7 @@ class DanbooruTagger:
             return
 
         self._tag_aliases = snapshot.alias_by_name
+        self.__dict__.pop('_search_nsfw_mask', None)
         self._tag_alias_metadata = snapshot.metadata
         fetched_at = snapshot.metadata.get('fetched_at', 'unknown')
         print(

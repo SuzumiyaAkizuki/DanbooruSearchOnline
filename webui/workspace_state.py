@@ -51,15 +51,33 @@ def selected_tags(controller: Any) -> list[str]:
     return table_tags + extra
 
 
+def _search_control_values(controller: Any, *, for_feedback: bool = False) -> dict:
+    fields = {
+        'top_k': (controller.input_top_k, int, 10),
+        'limit': (controller.input_limit, int, 80),
+        'popularity_weight': (controller.input_weight, float, 0.15),
+        'show_nsfw': (controller.input_nsfw, bool, False),
+        'use_segmentation': (controller.input_segment, bool, True),
+    }
+    values = {}
+    for name, (control, cast, default) in fields.items():
+        if control:
+            values[name] = control.value if for_feedback and cast is bool else cast(control.value)
+        else:
+            values[name] = None if for_feedback else default
+    return {
+        **values,
+        'search_mode': controller.input_search_mode.value if controller.input_search_mode else '自定义',
+        'group_mode': controller.input_group_mode.value if controller.input_group_mode else 'off',
+        'max_per_group': int(controller.input_max_per_group.value) if controller.input_max_per_group else 2,
+    }
+
+
 def collect_config_state(controller: Any, config_version: int) -> dict:
     """从页面控件采集可持久化的工作区配置。"""
     return {
         'version': config_version,
-        'top_k': int(controller.input_top_k.value) if controller.input_top_k else 10,
-        'limit': int(controller.input_limit.value) if controller.input_limit else 80,
-        'popularity_weight': float(controller.input_weight.value) if controller.input_weight else 0.15,
-        'show_nsfw': bool(controller.input_nsfw.value) if controller.input_nsfw else False,
-        'use_segmentation': bool(controller.input_segment.value) if controller.input_segment else True,
+        **_search_control_values(controller),
         'selected_layers': dict(controller.selected_layers),
         'selected_cats': dict(controller.selected_cats),
         'sw_semantic': bool(controller.sw_semantic.value) if controller.sw_semantic else False,
@@ -69,9 +87,6 @@ def collect_config_state(controller: Any, config_version: int) -> dict:
         'rows_per_page': controller._get_rows_per_page(),
         'search_query': controller.search_input.value if controller.search_input else '',
         'dismissed_announcement_version': controller.dismissed_announcement_version,
-        'search_mode': controller.input_search_mode.value if controller.input_search_mode else '自定义',
-        'group_mode': controller.input_group_mode.value if controller.input_group_mode else 'off',
-        'max_per_group': int(controller.input_max_per_group.value) if controller.input_max_per_group else 2,
     }
 
 
@@ -133,19 +148,12 @@ def apply_config_state(
     controller._update_table_columns()
 
 
-def current_search_settings(controller: Any) -> dict:
-    """采集一条历史记录所需的搜索设置。"""
+def current_search_settings(controller: Any, *, for_feedback: bool = False) -> dict:
+    """采集历史记录或反馈所需的搜索设置。"""
     return {
-        'search_mode': controller.input_search_mode.value if controller.input_search_mode else '自定义',
-        'top_k': int(controller.input_top_k.value) if controller.input_top_k else 10,
-        'limit': int(controller.input_limit.value) if controller.input_limit else 80,
-        'popularity_weight': float(controller.input_weight.value) if controller.input_weight else 0.15,
-        'show_nsfw': bool(controller.input_nsfw.value) if controller.input_nsfw else False,
-        'use_segmentation': bool(controller.input_segment.value) if controller.input_segment else True,
+        **_search_control_values(controller, for_feedback=for_feedback),
         'target_layers': [key for key, value in controller.selected_layers.items() if value],
         'target_categories': [key for key, value in controller.selected_cats.items() if value],
-        'group_mode': controller.input_group_mode.value if controller.input_group_mode else 'off',
-        'max_per_group': int(controller.input_max_per_group.value) if controller.input_max_per_group else 2,
     }
 
 
