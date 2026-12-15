@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "source": "https://danbooru.donmai.us/tag_aliases.json",
-  "fetched_at": "2026-11-28T08:19:41.315081Z",
-  "active_count": 41810,
-  "target_in_tag_db_count": 15140,
-  "target_missing_count": 26670,
-  "max_id": 248579
+  "fetched_at": "2026-12-15T10:45:12.344048Z",
+  "active_count": 41920,
+  "target_in_tag_db_count": 15198,
+  "target_missing_count": 26722,
+  "max_id": 248994
 }

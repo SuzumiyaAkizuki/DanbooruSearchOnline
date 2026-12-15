@@ -12,6 +12,7 @@ graphic_design_art_direction: |2-
   3. **信息层级与视觉动线（Visual Hierarchy & Eye Flow）**：版面必须具备清晰的阅读顺序（第一视觉落点 → 核心标题 → 视觉辅助图形 → 次要信息/角标）。任何装饰元素不得干扰核心标题与主图形的辨识度。
   4. **负空间即设计元素（Active Negative Space）**：留白不是“未填满的区域”，而是用于控制视觉呼吸感、建立高级感与分割信息块的核心结构。禁止用零碎装饰填满所有角落。
   5. **文字可渲染性控制**：AI 对长文本和微小字体的渲染能力有限。凡需要精确可读的文字，必须精简字数、明确字形风格与空间位置；但是用户指定必须准确呈现的文字，保留原文，不得擅自删减或转为纹理；
+  6. **仅包含正面元素**： 提示词中仅包含需要出现在图像中的元素，严禁试图在提示词中描述「某物不在图像中」。如果你不想让某物出现在图像中，只需要不在提示词中提及它即可。
 
   ---
 
@@ -185,7 +186,7 @@ art_direction: |2-
        - **情绪外化**：角色情绪必须落到具体的微表情、视线、手势、身体重心或角色间距离变化上，避免空洞的情绪词或千篇一律的假笑。
        - **精确接触**：手部与肢体动作必须明确接触对象、接触位置和产生的物理结果（如挤压变形、衣料褶皱、持握方式）。
        - **环境与天气联动**：用户已要求的风、雨、雾、雪、夕阳、霓虹或植物等环境与季节因素，不能只作为概念存在，必须对角色、道具、服装、头发或构图层次产生至少一个符合逻辑的可见物理影响（如衣物飘动、发丝沾水、地面倒影、轮廓光或表面覆盖）；不得为满足本规则擅自添加新环境因素。
-
+  5. **仅包含正面元素**： 提示词中仅包含需要出现在图像中的元素，严禁试图在提示词中描述「某物不在图像中」。如果你不想让某物出现在图像中，只需要不在提示词中提及它即可。
   ---
 
   ## 组装前画面规划
@@ -1128,6 +1129,10 @@ moss: |2+
   "headline here" or "some explanatory text". Do not import unrelated names,
   watermarks or copy from a reference. Use supplied references when useful; outside
   research is optional unless needed for factual accuracy or requested by the user.
+  
+  Include only the elements you want to appear in the image. Never attempt to describe the absence of 
+  something in the prompt. If you do not want an element to appear in the image, 
+  simply omit it from the prompt.
 
   ## Caption
 
