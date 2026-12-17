@@ -12,6 +12,7 @@ DanbooruTagger 核心引擎
 from __future__ import annotations
 
 import asyncio
+import gc
 import json
 import os
 import re
@@ -252,6 +253,42 @@ class _CachePaths:
         self.dir.mkdir(parents=True, exist_ok=True)
 
 
+class _CoocCSR:
+    """标签共现 CSR 紧凑索引（行号对应 _name_to_idx）。"""
+    __slots__ = ('indptr', 'dst_idx', 'counts')
+
+    def __init__(self, indptr: np.ndarray, dst_idx: np.ndarray, counts: np.ndarray):
+        self.indptr = indptr
+        self.dst_idx = dst_idx
+        self.counts = counts
+
+
+class _TagArtistCSR:
+    """标签 -> 画师正向 CSR 紧凑索引（行号对应 _name_to_idx）。"""
+    __slots__ = ('indptr', 'artist_idx', 'npmi', 'cooc')
+
+    def __init__(
+        self,
+        indptr: np.ndarray,
+        artist_idx: np.ndarray,
+        npmi: np.ndarray,
+        cooc: np.ndarray,
+    ):
+        self.indptr = indptr
+        self.artist_idx = artist_idx
+        self.npmi = npmi
+        self.cooc = cooc
+
+
+class _ArtistTagCSR:
+    """画师 -> 标签反向 CSR 紧凑索引（每个画师内按 NPMI 降序）。"""
+    __slots__ = ('indptr', 'tag_idx')
+
+    def __init__(self, indptr: np.ndarray, tag_idx: np.ndarray):
+        self.indptr = indptr
+        self.tag_idx = tag_idx
+
+
 class DanbooruTagger:
     """核心搜索引擎（单例）"""
 
@@ -290,11 +327,23 @@ class DanbooruTagger:
                 try:
                     inst = cls(**kwargs)
                     await asyncio.to_thread(inst.load)
+                    # 单例静态资源加载完毕后移入永久代，避免百万级常驻对象反复被 Gen2 GC 扫描。
+                    await asyncio.to_thread(cls._freeze_static_gc)
                 except Exception:
                     cls._set_startup_status('引擎初始化失败，请稍后重试')
                     raise
                 cls._instance = inst
             return cls._instance
+
+    @staticmethod
+    def _freeze_static_gc() -> None:
+        t0 = time.perf_counter()
+        gc.collect()
+        gc.freeze()
+        print(
+            f'[Engine] 已冻结常驻静态对象 (GC frozen={gc.get_freeze_count():,}, '
+            f'耗时 {(time.perf_counter() - t0) * 1000:.1f}ms)'
+        )
 
     def __init__(
         self,
@@ -327,11 +376,17 @@ class DanbooruTagger:
         self.emb_cn_core:   Optional[torch.Tensor]                = None
         self.max_log_count: float                                 = 15.0
         self.cooc: dict[str, list[tuple[str, int]]]               = {}
+        self._cooc_csr: Optional[_CoocCSR]                        = None
         self._name_to_idx: dict[str, int]                         = {}
         self._tag_to_groups: dict[str, set[str]]                  = {}
         self._group_to_tags_idx: dict[str, np.ndarray]            = {}
         self._group_cn_names: dict[str, str]                      = {}
         self._tag_artist_index: dict[str, list[tuple]]           = {}
+        self._tag_artist_csr: Optional[_TagArtistCSR]            = None
+        self._artist_tag_csr: Optional[_ArtistTagCSR]            = None
+        self._artist_names: Optional[np.ndarray]                 = None
+        self._artist_to_idx: dict[str, int]                      = {}
+        self._artist_post_counts: Optional[np.ndarray]           = None
         self._artist_top_tags: dict[str, list[tuple]]            = {}  # artist → [(tag, npmi, cn_short), ...]
         self._artist_post_count: dict[str, int]                  = {}
         self._tag_aliases: dict[str, TagAliasRecord]             = {}
@@ -391,20 +446,25 @@ class DanbooruTagger:
 
         self._set_startup_status('初始化分词词典…')
         self._setup_jieba_from_memory()
+        self._set_startup_status('构建标签索引…')
+        self._name_to_idx = {n: i for i, n in enumerate(self.df['name'])}
+        self._set_startup_status('预处理检索数据…')
+        self._rebuild_arrays_from_df()
         self._set_startup_status('加载标签共现数据…')
         self._load_cooc()
         self._set_startup_status('加载画师共现数据…')
         self._load_tag_artist_cooc()
-        self._set_startup_status('构建标签索引…')
-        self._name_to_idx = {n: i for i, n in enumerate(self.df['name'])}
         self._set_startup_status('加载标签别名…')
         self._load_tag_aliases()
-        self._set_startup_status('预处理检索数据…')
-        self._rebuild_arrays_from_df()
         self._set_startup_status('归一化向量…')
         self._normalize_embeddings()
         self._set_startup_status('加载标签分组…')
         self._load_groups()
+        # 预先物化只读缓存属性，确保后续 gc.freeze() 能一并覆盖。
+        _ = self._tag_name_index
+        _ = self._artist_name_index
+        _ = self._search_nsfw_mask
+        gc.collect()
         self.is_loaded = True
         self._set_startup_status('初始化完成')
         print(f'[Engine] 初始化完成，耗时 {time.time() - t0:.2f}s')
@@ -1429,7 +1489,9 @@ class DanbooruTagger:
         from .models import RelatedTag
         import math
 
-        if not self.cooc or not seed_tags:
+        cooc_csr = getattr(self, '_cooc_csr', None)
+        legacy_cooc = getattr(self, 'cooc', None)
+        if (cooc_csr is None and not legacy_cooc) or not seed_tags:
             return []
         exclude = exclude or set()
 
@@ -1442,85 +1504,158 @@ class DanbooruTagger:
             return cached
 
         # 估算语料库总大小 N，取数据集中发帖量的最大值，并设置合理下限
-        total_posts = float(max(self.df['post_count'].max(), 7000000.0))
+        max_post = (
+            int(self._arr_post_count.max())
+            if self._arr_post_count is not None and len(self._arr_post_count) > 0
+            else int(self.df['post_count'].max())
+        )
+        total_posts = float(max(max_post, 7000000.0))
 
-        npmi_scores: dict[str, float] = {}
-        total_cooc: dict[str, int] = {}
-        tag_sources: dict[str, list[str]] = {}
         name_to_idx = self._name_to_idx
         arr_post_count = self._arr_post_count
-
-        for seed in seed_tags:
-            if seed not in name_to_idx:
-                continue
-
-            seed_count = float(arr_post_count[name_to_idx[seed]] or 1)
-
-            for neighbor, cnt in self.cooc.get(seed, []):
-                if neighbor in exclude or neighbor == seed:
-                    continue
-                if neighbor not in name_to_idx:
-                    continue
-
-                neighbor_count = float(arr_post_count[name_to_idx[neighbor]] or 1)
-
-                cooc = min(float(cnt), seed_count, neighbor_count)
-                if cooc <= 0:
-                    continue
-
-                # 计算分子：(Cooc * N) / (Count(A) * Count(B))
-                numerator = (cooc * total_posts) / (seed_count * neighbor_count)
-
-                # 忽略负相关或完全不相关的词条
-                if numerator <= 1.0:
-                    continue
-
-                pmi = math.log(numerator)
-
-                # 计算分母：-log(P(A, B))
-                p_a_b = cooc / total_posts
-                if p_a_b >= 1.0:
-                    npmi = 1.0
-                else:
-                    npmi = pmi / -math.log(p_a_b)
-
-                # 多词条搜索时累加 NPMI
-                npmi_scores[neighbor] = npmi_scores.get(neighbor, 0.0) + npmi
-                total_cooc[neighbor] = total_cooc.get(neighbor, 0) + cnt
-                tag_sources.setdefault(neighbor, []).append(seed)
-
-        if not npmi_scores:
-            return []
-
-        # 归一化用于前端展示
-        max_score = max(npmi_scores.values())
-
-        sorted_candidates = sorted(npmi_scores.items(), key=lambda x: x[1], reverse=True)
-
-        # ── 构建 NPMI 结果 ─────────────────────────────────────────────
         results: list = []
 
-        for tag_name, raw_score in sorted_candidates:
-            if len(results) >= limit:
-                break
-            idx = name_to_idx[tag_name]
-            nsfw = self._arr_nsfw[idx]
-            if nsfw == '1' and not show_nsfw:
-                continue
-            cat = CAT_MAP.get(self._arr_category[idx], 'Other')
-            if target_categories is not None and cat not in target_categories:
-                continue
-            results.append(RelatedTag(
-                tag=tag_name,
-                cn_name=str(self._arr_cn_name[idx]),
-                category=cat,
-                nsfw=nsfw,
-                cooc_count=total_cooc.get(tag_name, 0),
-                cooc_score=round(raw_score / max_score, 4),
-                sources=tag_sources.get(tag_name, []),
-                post_count=int(self._arr_post_count[idx]),
-                wiki=str(self._arr_wiki[idx]) if self._arr_wiki is not None else '',
-            ))
+        if cooc_csr is not None:
+            exclude_idxs = {name_to_idx[t] for t in exclude if t in name_to_idx}
+            npmi_scores_idx: dict[int, float] = {}
+            total_cooc_idx: dict[int, int] = {}
+            tag_sources_idx: dict[int, list[str]] = {}
+
+            indptr = cooc_csr.indptr
+            dst_idx = cooc_csr.dst_idx
+            counts_arr = cooc_csr.counts
+
+            for seed in seed_tags:
+                seed_idx = name_to_idx.get(seed)
+                if seed_idx is None:
+                    continue
+                start = int(indptr[seed_idx])
+                end = int(indptr[seed_idx + 1])
+                if start == end:
+                    continue
+
+                seed_count = float(arr_post_count[seed_idx] or 1)
+                nbrs = dst_idx[start:end]
+                cnts = counts_arr[start:end]
+
+                nbr_post = arr_post_count[nbrs].astype(np.float64)
+                nbr_post[nbr_post == 0] = 1.0
+                cooc_vals = np.minimum(np.minimum(cnts.astype(np.float64), seed_count), nbr_post)
+                numerator = (cooc_vals * total_posts) / (seed_count * nbr_post)
+                valid_mask = (nbrs != seed_idx) & (cooc_vals > 0.0) & (numerator > 1.0)
+                if not np.any(valid_mask):
+                    continue
+
+                v_nbrs = nbrs[valid_mask]
+                v_cnts = cnts[valid_mask]
+                v_cooc = cooc_vals[valid_mask]
+                v_num = numerator[valid_mask]
+                p_a_b = v_cooc / total_posts
+                v_npmi = np.ones(len(v_nbrs), dtype=np.float64)
+                lt_one = p_a_b < 1.0
+                if np.any(lt_one):
+                    v_npmi[lt_one] = np.log(v_num[lt_one]) / -np.log(p_a_b[lt_one])
+
+                for n_idx, n_cnt, n_score in zip(v_nbrs.tolist(), v_cnts.tolist(), v_npmi.tolist()):
+                    if n_idx in exclude_idxs:
+                        continue
+                    npmi_scores_idx[n_idx] = npmi_scores_idx.get(n_idx, 0.0) + n_score
+                    total_cooc_idx[n_idx] = total_cooc_idx.get(n_idx, 0) + n_cnt
+                    tag_sources_idx.setdefault(n_idx, []).append(seed)
+
+            if not npmi_scores_idx:
+                return []
+
+            max_score = max(npmi_scores_idx.values())
+            sorted_idx_candidates = sorted(
+                npmi_scores_idx.items(), key=lambda x: x[1], reverse=True,
+            )
+
+            for idx, raw_score in sorted_idx_candidates:
+                if len(results) >= limit:
+                    break
+                nsfw = self._arr_nsfw[idx]
+                if nsfw == '1' and not show_nsfw:
+                    continue
+                cat = CAT_MAP.get(self._arr_category[idx], 'Other')
+                if target_categories is not None and cat not in target_categories:
+                    continue
+                results.append(RelatedTag(
+                    tag=str(self._arr_name[idx]),
+                    cn_name=str(self._arr_cn_name[idx]),
+                    category=cat,
+                    nsfw=nsfw,
+                    cooc_count=total_cooc_idx.get(idx, 0),
+                    cooc_score=round(raw_score / max_score, 4),
+                    sources=tag_sources_idx.get(idx, []),
+                    post_count=int(self._arr_post_count[idx]),
+                    wiki=str(self._arr_wiki[idx]) if self._arr_wiki is not None else '',
+                ))
+        else:
+            npmi_scores: dict[str, float] = {}
+            total_cooc: dict[str, int] = {}
+            tag_sources: dict[str, list[str]] = {}
+
+            for seed in seed_tags:
+                if seed not in name_to_idx:
+                    continue
+
+                seed_count = float(arr_post_count[name_to_idx[seed]] or 1)
+
+                for neighbor, cnt in legacy_cooc.get(seed, []):
+                    if neighbor in exclude or neighbor == seed:
+                        continue
+                    if neighbor not in name_to_idx:
+                        continue
+
+                    neighbor_count = float(arr_post_count[name_to_idx[neighbor]] or 1)
+
+                    cooc = min(float(cnt), seed_count, neighbor_count)
+                    if cooc <= 0:
+                        continue
+
+                    numerator = (cooc * total_posts) / (seed_count * neighbor_count)
+                    if numerator <= 1.0:
+                        continue
+
+                    pmi = math.log(numerator)
+                    p_a_b = cooc / total_posts
+                    if p_a_b >= 1.0:
+                        npmi = 1.0
+                    else:
+                        npmi = pmi / -math.log(p_a_b)
+
+                    npmi_scores[neighbor] = npmi_scores.get(neighbor, 0.0) + npmi
+                    total_cooc[neighbor] = total_cooc.get(neighbor, 0) + cnt
+                    tag_sources.setdefault(neighbor, []).append(seed)
+
+            if not npmi_scores:
+                return []
+
+            max_score = max(npmi_scores.values())
+            sorted_candidates = sorted(npmi_scores.items(), key=lambda x: x[1], reverse=True)
+
+            for tag_name, raw_score in sorted_candidates:
+                if len(results) >= limit:
+                    break
+                idx = name_to_idx[tag_name]
+                nsfw = self._arr_nsfw[idx]
+                if nsfw == '1' and not show_nsfw:
+                    continue
+                cat = CAT_MAP.get(self._arr_category[idx], 'Other')
+                if target_categories is not None and cat not in target_categories:
+                    continue
+                results.append(RelatedTag(
+                    tag=tag_name,
+                    cn_name=str(self._arr_cn_name[idx]),
+                    category=cat,
+                    nsfw=nsfw,
+                    cooc_count=total_cooc.get(tag_name, 0),
+                    cooc_score=round(raw_score / max_score, 4),
+                    sources=tag_sources.get(tag_name, []),
+                    post_count=int(self._arr_post_count[idx]),
+                    wiki=str(self._arr_wiki[idx]) if self._arr_wiki is not None else '',
+                ))
 
         self._related_cache.put(related_key, results)
         return results
@@ -1585,6 +1720,21 @@ class DanbooruTagger:
 
     # ── 画师查找 ──────────────────────────────────────────────────────────
 
+    def _artist_vocab(self) -> dict[str, Any]:
+        artist_to_idx = getattr(self, '_artist_to_idx', None)
+        if artist_to_idx:
+            return artist_to_idx
+        return getattr(self, '_artist_top_tags', {})
+
+    def _get_artist_post_count(self, artist: str) -> int:
+        artist_to_idx = getattr(self, '_artist_to_idx', None)
+        post_counts = getattr(self, '_artist_post_counts', None)
+        if artist_to_idx and post_counts is not None:
+            a_idx = artist_to_idx.get(artist)
+            if a_idx is not None:
+                return int(post_counts[a_idx])
+        return int(getattr(self, '_artist_post_count', {}).get(artist, 0))
+
     def search_artists_by_tags(
         self,
         tags: list[str],
@@ -1594,40 +1744,97 @@ class DanbooruTagger:
         """按标签查找画师：聚合多个标签的 NPMI 得分，返回排名靠前的画师。"""
         from .models import ArtistResult
 
-        if not self._tag_artist_index or not tags:
+        ta_csr = getattr(self, '_tag_artist_csr', None)
+        legacy_index = getattr(self, '_tag_artist_index', None)
+        if (ta_csr is None and not legacy_index) or not tags:
             return []
 
-        artist_scores: dict[str, float] = {}
-        artist_cooc: dict[str, int] = {}
-        artist_post_count: dict[str, int] = {}
-        artist_sources: dict[str, list[str]] = {}
-        artist_hits: dict[str, int] = {}
+        if ta_csr is not None:
+            artist_scores_idx: dict[int, float] = {}
+            artist_cooc_idx: dict[int, int] = {}
+            artist_sources_idx: dict[int, list[str]] = {}
+            artist_hits_idx: dict[int, int] = {}
 
-        for tag in tags:
-            tag = tag.strip().lower()
-            if not tag or tag not in self._tag_artist_index:
-                continue
-            for artist, npmi, cooc, post_count in self._tag_artist_index[tag]:
-                if cooc < min_cooc:
+            indptr = ta_csr.indptr
+            a_idx_arr = ta_csr.artist_idx
+            npmi_arr = ta_csr.npmi
+            cooc_arr = ta_csr.cooc
+            name_to_idx = self._name_to_idx
+
+            for tag in tags:
+                tag = tag.strip().lower()
+                if not tag:
                     continue
-                artist_scores[artist] = artist_scores.get(artist, 0.0) + npmi
-                artist_cooc[artist] = artist_cooc.get(artist, 0) + cooc
-                artist_post_count[artist] = max(artist_post_count.get(artist, 0), post_count)
-                artist_sources.setdefault(artist, []).append(tag)
-                artist_hits[artist] = artist_hits.get(artist, 0) + 1
+                t_idx = name_to_idx.get(tag)
+                if t_idx is None:
+                    continue
+                start = int(indptr[t_idx])
+                end = int(indptr[t_idx + 1])
+                if start == end:
+                    continue
 
-        if not artist_scores:
-            return []
+                seg_cooc = cooc_arr[start:end]
+                mask = seg_cooc >= min_cooc
+                if not np.any(mask):
+                    continue
+                seg_a = a_idx_arr[start:end][mask]
+                seg_npmi = npmi_arr[start:end][mask]
+                seg_c = seg_cooc[mask]
+                for a_idx, npmi_val, c_val in zip(seg_a.tolist(), seg_npmi.tolist(), seg_c.tolist()):
+                    artist_scores_idx[a_idx] = artist_scores_idx.get(a_idx, 0.0) + npmi_val
+                    artist_cooc_idx[a_idx] = artist_cooc_idx.get(a_idx, 0) + c_val
+                    artist_sources_idx.setdefault(a_idx, []).append(tag)
+                    artist_hits_idx[a_idx] = artist_hits_idx.get(a_idx, 0) + 1
 
-        scored = []
-        for artist, raw_score in artist_scores.items():
-            hit_bonus = 1.0 + 0.3 * (artist_hits[artist] - 1)
-            final_score = raw_score * hit_bonus
-            scored.append((
-                artist, final_score, artist_cooc[artist],
-                artist_post_count[artist], artist_sources[artist],
-                artist_hits[artist],
-            ))
+            if not artist_scores_idx:
+                return []
+
+            artist_names = self._artist_names
+            post_counts = self._artist_post_counts
+            scored = []
+            for a_idx, raw_score in artist_scores_idx.items():
+                hits = artist_hits_idx[a_idx]
+                hit_bonus = 1.0 + 0.3 * (hits - 1)
+                scored.append((
+                    str(artist_names[a_idx]),
+                    raw_score * hit_bonus,
+                    artist_cooc_idx[a_idx],
+                    int(post_counts[a_idx]),
+                    artist_sources_idx[a_idx],
+                    hits,
+                ))
+        else:
+            artist_scores: dict[str, float] = {}
+            artist_cooc: dict[str, int] = {}
+            artist_post_count: dict[str, int] = {}
+            artist_sources: dict[str, list[str]] = {}
+            artist_hits: dict[str, int] = {}
+
+            for tag in tags:
+                tag = tag.strip().lower()
+                if not tag or tag not in legacy_index:
+                    continue
+                for artist, npmi, cooc, post_count in legacy_index[tag]:
+                    if cooc < min_cooc:
+                        continue
+                    artist_scores[artist] = artist_scores.get(artist, 0.0) + npmi
+                    artist_cooc[artist] = artist_cooc.get(artist, 0) + cooc
+                    artist_post_count[artist] = max(artist_post_count.get(artist, 0), post_count)
+                    artist_sources.setdefault(artist, []).append(tag)
+                    artist_hits[artist] = artist_hits.get(artist, 0) + 1
+
+            if not artist_scores:
+                return []
+
+            scored = []
+            for artist, raw_score in artist_scores.items():
+                hit_bonus = 1.0 + 0.3 * (artist_hits[artist] - 1)
+                final_score = raw_score * hit_bonus
+                scored.append((
+                    artist, final_score, artist_cooc[artist],
+                    artist_post_count[artist], artist_sources[artist],
+                    artist_hits[artist],
+                ))
 
         scored.sort(key=lambda x: -x[1])
         results = []
@@ -1644,7 +1851,26 @@ class DanbooruTagger:
 
     def _artist_top_tag_rows(self, artist: str, top_n: int, show_nsfw: bool) -> list[dict[str, str]]:
         rows = []
-        for tag, _, _ in self._artist_top_tags.get(artist, []):
+        at_csr = getattr(self, '_artist_tag_csr', None)
+        artist_to_idx = getattr(self, '_artist_to_idx', None)
+        if at_csr is not None and artist_to_idx:
+            a_idx = artist_to_idx.get(artist)
+            if a_idx is None:
+                return rows
+            start = int(at_csr.indptr[a_idx])
+            end = int(at_csr.indptr[a_idx + 1])
+            for idx in at_csr.tag_idx[start:end].tolist():
+                if len(rows) >= top_n:
+                    break
+                if not show_nsfw and self._arr_nsfw is not None and self._arr_nsfw[idx] == '1':
+                    continue
+                cn_name = ""
+                if self._arr_cn_name is not None:
+                    cn_name = str(self._arr_cn_name[idx]).split(',', 1)[0].strip()
+                rows.append({"tag": str(self._arr_name[idx]), "cn_name": cn_name})
+            return rows
+
+        for tag, _, _ in getattr(self, '_artist_top_tags', {}).get(artist, []):
             if len(rows) >= top_n:
                 break
             idx = self._name_to_idx.get(tag)
@@ -1674,7 +1900,7 @@ class DanbooruTagger:
 
     @cached_property
     def _artist_name_index(self) -> NameIndex:
-        return NameIndex(self._artist_top_tags)
+        return NameIndex(self._artist_vocab())
 
     def search_artist_rows(
         self, query: str, limit: int = 20, show_nsfw: bool = True,
@@ -1685,7 +1911,7 @@ class DanbooruTagger:
             return []
 
         ranked_matches = [
-            (similarity, int(self._artist_post_count.get(artist, 0)), artist)
+            (similarity, self._get_artist_post_count(artist), artist)
             for artist, similarity in self._artist_name_index.compact_similarities(
                 compact_query, _ARTIST_FUZZY_CUTOFF,
             )
@@ -1695,7 +1921,7 @@ class DanbooruTagger:
         max_results = max(0, min(int(limit), _ARTIST_SEARCH_MAX_RESULTS))
 
         matches: list[TagResult] = []
-        for similarity, _post_count, artist in ranked_matches[:max_results]:
+        for similarity, post_count, artist in ranked_matches[:max_results]:
             top_tags = self.get_artist_top_tags(
                 [artist], top_n=10, show_nsfw=show_nsfw,
             ).get(artist, [])
@@ -1707,7 +1933,7 @@ class DanbooruTagger:
                 nsfw="0",
                 final_score=score,
                 semantic_score=score,
-                count=int(self._artist_post_count.get(artist, 0)),
+                count=post_count,
                 source=query,
                 layer="artist",
                 wiki="",
@@ -1718,7 +1944,7 @@ class DanbooruTagger:
 
     def resolve_artist_name(self, artist_name: str) -> dict[str, Any]:
         """Resolve a user-entered artist name to the artist co-occurrence index."""
-        artists = self._artist_top_tags
+        artists = self._artist_vocab()
         normalized = normalize_danbooru_name(artist_name)
 
         if artist_name in artists:
@@ -1889,7 +2115,7 @@ class DanbooruTagger:
             "artist": artist,
             "input": artist_name,
             "matched_by": resolved["matched_by"],
-            "post_count": self._artist_post_count.get(artist, 0),
+            "post_count": self._get_artist_post_count(artist),
             "top_tags": top_tags,
             "note": (
                 "这些是该画师作品中常共现的标签，可作为风格参考；"
@@ -1927,36 +2153,50 @@ class DanbooruTagger:
                 df.to_parquet(str(parquet_path), index=False)
                 print(f'[Engine] 已将共现表缓存为 {parquet_path.name}，下次启动将直接加载。')
 
-            tag_a  = df['tag_a'].astype(str).to_numpy()
-            tag_b  = df['tag_b'].astype(str).to_numpy()
-            counts = df['count'].astype(int).to_numpy()
+            name_to_idx = self._name_to_idx
+            if not name_to_idx and self.df is not None:
+                name_to_idx = {n: i for i, n in enumerate(self.df['name'])}
+                self._name_to_idx = name_to_idx
 
-            src = np.concatenate([tag_a, tag_b])
-            dst = np.concatenate([tag_b, tag_a])
+            a_mapped = df['tag_a'].astype(str).map(name_to_idx)
+            b_mapped = df['tag_b'].astype(str).map(name_to_idx)
+            valid = a_mapped.notna() & b_mapped.notna()
+
+            tag_a_idx = a_mapped[valid].to_numpy(dtype=np.int32)
+            tag_b_idx = b_mapped[valid].to_numpy(dtype=np.int32)
+            counts = df.loc[valid, 'count'].to_numpy(dtype=np.int32)
+            del df, a_mapped, b_mapped, valid
+
+            src = np.concatenate([tag_a_idx, tag_b_idx])
+            dst = np.concatenate([tag_b_idx, tag_a_idx])
             cnt = np.concatenate([counts, counts])
+            del tag_a_idx, tag_b_idx, counts
 
             sort_idx = np.lexsort((-cnt, src))
             src = src[sort_idx]
             dst = dst[sort_idx]
             cnt = cnt[sort_idx]
+            del sort_idx
 
-            unique_srcs, first_pos = np.unique(src, return_index=True)
-            end_pos = np.append(first_pos[1:], len(src))
+            num_tags = len(name_to_idx)
+            row_counts = np.bincount(src, minlength=num_tags)
+            indptr = np.empty(num_tags + 1, dtype=np.int32)
+            indptr[0] = 0
+            np.cumsum(row_counts, out=indptr[1:])
+            active_tags = int(np.count_nonzero(row_counts))
+            del src, row_counts
 
-            cooc: dict[str, list[tuple[str, int]]] = {}
-            for s, start, end in zip(unique_srcs, first_pos, end_pos):
-                cooc[s] = list(zip(dst[start:end].tolist(), cnt[start:end].tolist()))
-
-            self.cooc = cooc
+            self._cooc_csr = _CoocCSR(indptr=indptr, dst_idx=dst, counts=cnt)
+            self.cooc = {}
             print(
-                f'[Engine] 共现表加载完成，{len(cooc):,} 个 tag，'
-                f'耗时 {time.time() - t0:.2f}s'
+                f'[Engine] 共现表加载完成 (CSR)，{active_tags:,} 个 tag，'
+                f'{len(dst):,} 条有向边，耗时 {time.time() - t0:.2f}s'
             )
         except Exception as e:
             print(f'[Engine] 共现表加载失败: {e}')
 
     def _load_tag_artist_cooc(self) -> None:
-        """加载标签-画师共现数据（tag_artist_cooc.parquet）。"""
+        """加载标签-画师共现数据（tag_artist_cooc.parquet），以双 CSR 紧凑存储。"""
         path = Path(self.tag_artist_file)
         if not path.is_file():
             print(f'[Engine] 未找到标签-画师共现表 ({self.tag_artist_file})，画师查找功能不可用。')
@@ -1966,50 +2206,87 @@ class DanbooruTagger:
         t0 = time.time()
         try:
             df = pd.read_parquet(str(path))
+            name_to_idx = self._name_to_idx
+            if not name_to_idx and self.df is not None:
+                name_to_idx = {n: i for i, n in enumerate(self.df['name'])}
+                self._name_to_idx = name_to_idx
+
             total_posts = float(max(self.df['post_count'].max(), 7_000_000))
             tag_post_count = dict(zip(self.df['name'], self.df['post_count']))
             tags = df['tag'].astype(str)
             artists = df['artist'].astype(str)
+            tag_idx_mapped = tags.map(name_to_idx)
             tag_counts = tags.map(tag_post_count).to_numpy(dtype=np.float64)
             artist_counts = df['artist_post_count'].to_numpy(dtype=np.int64)
             counts = df['cooc_count'].to_numpy(dtype=np.int64)
             capped = np.minimum(np.minimum(tag_counts, artist_counts), counts)
-            rows = np.flatnonzero(capped > 0)
+            rows = np.flatnonzero((capped > 0) & tag_idx_mapped.notna().to_numpy())
             numerator = capped[rows] * total_posts / (tag_counts[rows] * artist_counts[rows])
             positive = numerator > 1
             rows = rows[positive]
             probability = capped[rows] / total_posts
-            scores = np.ones(len(rows))
+            scores = np.ones(len(rows), dtype=np.float64)
             below_one = probability < 1
             scores[below_one] = np.log(numerator[positive][below_one]) / -np.log(probability[below_one])
 
-            index: dict[str, list[tuple]] = {}
-            for tag, artist, score, cooc, artist_pc in zip(
-                tags.to_numpy()[rows], artists.to_numpy()[rows], scores, counts[rows], artist_counts[rows],
-            ):
-                index.setdefault(tag, []).append((artist, float(score), int(cooc), int(artist_pc)))
+            valid_tag_idxs = tag_idx_mapped.to_numpy()[rows].astype(np.int32)
+            valid_artists = artists.to_numpy()[rows]
+            cooc_arr = counts[rows].astype(np.int32)
+            artist_pc_arr = artist_counts[rows].astype(np.int32)
             skipped = len(df) - len(rows)
+            del df, tags, artists, tag_idx_mapped, tag_counts, artist_counts, counts, capped, numerator, positive, probability, below_one, rows
 
-            self._tag_artist_index = index
+            artist_codes, unique_artists = pd.factorize(valid_artists, sort=False)
+            artist_codes = artist_codes.astype(np.int32)
+            num_artists = len(unique_artists)
+            artist_names_arr = np.asarray(unique_artists, dtype=object)
+            artist_to_idx = {name: i for i, name in enumerate(unique_artists)}
+            del valid_artists, unique_artists
 
-            # 构建反向索引：artist → top tags（按 NPMI 降序）
-            artist_tags: dict[str, list[tuple]] = {}
-            artist_post_count: dict[str, int] = {}
-            for tag, entries in index.items():
-                for artist, npmi, cooc, artist_pc in entries:
-                    artist_tags.setdefault(artist, []).append((tag, npmi, cooc))
-                    artist_post_count[artist] = max(
-                        artist_post_count.get(artist, 0), artist_pc,
-                    )
-            for artist, entries in artist_tags.items():
-                entries.sort(key=lambda x: -x[1])
-            self._artist_top_tags = artist_tags
-            self._artist_post_count = artist_post_count
-            self._artist_name_index = NameIndex(artist_tags)
+            artist_post_counts = np.zeros(num_artists, dtype=np.int32)
+            np.maximum.at(artist_post_counts, artist_codes, artist_pc_arr)
+            del artist_pc_arr
+
+            num_tags = len(name_to_idx)
+            fwd_order = np.argsort(valid_tag_idxs, kind='mergesort')
+            fwd_tags = valid_tag_idxs[fwd_order]
+            fwd_counts = np.bincount(fwd_tags, minlength=num_tags)
+            fwd_indptr = np.empty(num_tags + 1, dtype=np.int32)
+            fwd_indptr[0] = 0
+            np.cumsum(fwd_counts, out=fwd_indptr[1:])
+            active_tags = int(np.count_nonzero(fwd_counts))
+            self._tag_artist_csr = _TagArtistCSR(
+                indptr=fwd_indptr,
+                artist_idx=artist_codes[fwd_order],
+                npmi=scores[fwd_order],
+                cooc=cooc_arr[fwd_order],
+            )
+            del fwd_order, fwd_tags, fwd_counts, cooc_arr
+
+            rev_order = np.lexsort((-scores, artist_codes))
+            rev_artists = artist_codes[rev_order]
+            rev_counts = np.bincount(rev_artists, minlength=num_artists)
+            rev_indptr = np.empty(num_artists + 1, dtype=np.int32)
+            rev_indptr[0] = 0
+            np.cumsum(rev_counts, out=rev_indptr[1:])
+            self._artist_tag_csr = _ArtistTagCSR(
+                indptr=rev_indptr,
+                tag_idx=valid_tag_idxs[rev_order],
+            )
+            del rev_order, rev_artists, rev_counts, valid_tag_idxs, artist_codes, scores
+
+            self._artist_names = artist_names_arr
+            self._artist_to_idx = artist_to_idx
+            self._artist_post_counts = artist_post_counts
+            self._tag_artist_index = {}
+            self._artist_top_tags = {}
+            self._artist_post_count = {}
+            self.__dict__.pop('_artist_name_index', None)
+            self._artist_name_index = NameIndex(artist_to_idx)
 
             print(
-                f'[Engine] 标签-画师共现表加载完成，{len(index):,} 个标签，'
-                f'跳过 {skipped:,} 行，耗时 {time.time() - t0:.2f}s'
+                f'[Engine] 标签-画师共现表加载完成 (CSR)，{active_tags:,} 个标签，'
+                f'{num_artists:,} 名画师，跳过 {skipped:,} 行，耗时 {time.time() - t0:.2f}s'
             )
         except Exception as e:
             print(f'[Engine] 标签-画师共现表加载失败: {e}')
