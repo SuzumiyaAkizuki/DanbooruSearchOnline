@@ -20,6 +20,7 @@ from webui.connection_guard import NiceGUIPollingDisconnectGuard
 from webui.routes import register_main_page
 from webui.admin import create_admin_router
 from webui.developer import create_developer_router
+from webui.next_app import create_next_app_router
 
 
 sys.stdout.reconfigure(line_buffering=True)
@@ -56,6 +57,7 @@ if __name__ in {'__main__', '__mp_main__'}:
     host, port = get_host_port()
     app.include_router(create_admin_router())
     app.include_router(create_developer_router())
+    app.include_router(create_next_app_router())
     app.add_middleware(NiceGUIPollingDisconnectGuard)
 
     def ui_resource_counts():
