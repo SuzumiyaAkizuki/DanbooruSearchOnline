@@ -61,7 +61,7 @@ function onNsfwChange() {
 </script>
 
 <template>
-  <section class="card search-card" aria-label="标签语义搜索">
+  <section class="surface-box search-section" aria-label="标签语义搜索">
     <div class="search-input-row">
       <div class="search-textarea-wrap">
         <textarea
@@ -94,12 +94,12 @@ function onNsfwChange() {
     </div>
 
     <div class="search-controls-bar">
-      <div class="preset-group" role="tablist" aria-label="检索模式预设">
+      <div class="mode-tabs" role="tablist" aria-label="检索模式预设">
         <button
           v-for="mode in modeOrder"
           :key="mode"
           type="button"
-          class="preset-pill"
+          class="mode-tab"
           :class="{ active: store.config.search_mode === mode }"
           @click="mode === '自定义' ? (store.config.search_mode = '自定义', store.persistConfig()) : store.applySearchModePreset(mode)"
         >
@@ -147,7 +147,8 @@ function onNsfwChange() {
       </div>
     </div>
 
-    <div v-if="showAdvanced" class="advanced-panel">
+    <Transition name="panel-slide">
+      <div v-if="showAdvanced" class="advanced-panel">
       <div class="adv-field">
         <div class="adv-label">
           <span>单概念 Top K</span>
@@ -271,6 +272,7 @@ function onNsfwChange() {
         </div>
       </div>
     </div>
+    </Transition>
   </section>
 </template>
 

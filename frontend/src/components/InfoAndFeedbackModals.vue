@@ -58,9 +58,10 @@ async function onSubmitTranslationFeedback() {
 </script>
 
 <template>
-  <div v-if="activeModal" class="modal-backdrop" @click.self="emit('close')">
+  <Transition name="modal-fade">
+    <div v-if="activeModal" class="modal-backdrop" @click.self="emit('close')">
     <!-- 使用教程 -->
-    <div v-if="activeModal === 'tutorial'" class="modal-card modal-lg">
+    <div v-if="activeModal === 'tutorial'" class="modal-card modal-lg" role="dialog" aria-modal="true" aria-label="使用教程">
       <div class="modal-header">
         <div>
           <h3 class="modal-title">{{ store.uiText.value?.tutorial?.title || '使用教程' }}</h3>
@@ -72,7 +73,7 @@ async function onSubmitTranslationFeedback() {
     </div>
 
     <!-- 文档与集成 -->
-    <div v-else-if="activeModal === 'docs'" class="modal-card modal-lg">
+    <div v-else-if="activeModal === 'docs'" class="modal-card modal-lg" role="dialog" aria-modal="true" aria-label="文档与集成">
       <div class="modal-header">
         <div>
           <h3 class="modal-title">{{ store.uiText.value?.documentation?.title || '文档与集成' }}</h3>
@@ -100,7 +101,7 @@ async function onSubmitTranslationFeedback() {
     </div>
 
     <!-- 注意事项 -->
-    <div v-else-if="activeModal === 'notice'" class="modal-card">
+    <div v-else-if="activeModal === 'notice'" class="modal-card" role="dialog" aria-modal="true" aria-label="注意事项">
       <div class="modal-header">
         <div>
           <h3 class="modal-title">{{ store.uiText.value?.notice?.title || '注意事项' }}</h3>
@@ -112,7 +113,7 @@ async function onSubmitTranslationFeedback() {
     </div>
 
     <!-- 最近更新详情 -->
-    <div v-else-if="activeModal === 'update'" class="modal-card">
+    <div v-else-if="activeModal === 'update'" class="modal-card" role="dialog" aria-modal="true" aria-label="最近更新">
       <div class="modal-header">
         <div>
           <h3 class="modal-title">{{ store.uiText.value?.help?.update_title || '最近更新' }}</h3>
@@ -124,7 +125,7 @@ async function onSubmitTranslationFeedback() {
     </div>
 
     <!-- 支持作者 -->
-    <div v-else-if="activeModal === 'sponsor'" class="modal-card modal-sm">
+    <div v-else-if="activeModal === 'sponsor'" class="modal-card modal-sm" role="dialog" aria-modal="true" aria-label="支持作者">
       <div class="modal-header">
         <h3 class="modal-title" style="display: flex; align-items: center; gap: 6px;">
           <Heart :size="16" style="color: var(--pink);" />
@@ -155,7 +156,7 @@ async function onSubmitTranslationFeedback() {
     </div>
 
     <!-- 搜索问题反馈 -->
-    <div v-else-if="activeModal === 'search-feedback'" class="modal-card modal-sm">
+    <div v-else-if="activeModal === 'search-feedback'" class="modal-card modal-sm" role="dialog" aria-modal="true" aria-label="提交搜索问题反馈">
       <div class="modal-header">
         <div>
           <h3 class="modal-title">提交搜索问题反馈</h3>
@@ -184,7 +185,7 @@ async function onSubmitTranslationFeedback() {
     </div>
 
     <!-- 翻译错误反馈 -->
-    <div v-else-if="activeModal === 'translation-feedback' && feedbackRow" class="modal-card modal-sm">
+    <div v-else-if="activeModal === 'translation-feedback' && feedbackRow" class="modal-card modal-sm" role="dialog" aria-modal="true" aria-label="反馈词条翻译有误">
       <div class="modal-header">
         <div>
           <h3 class="modal-title">反馈词条翻译有误</h3>
@@ -217,4 +218,5 @@ async function onSubmitTranslationFeedback() {
       </div>
     </div>
   </div>
+  </Transition>
 </template>

@@ -99,14 +99,12 @@ onBeforeUnmount(() => {
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand-group">
-        <div class="brand-logo" aria-hidden="true">D</div>
-        <div>
-          <h1 class="brand-title">
-            Danbooru Tags Searcher
-            <span class="next-badge">NEXT</span>
-          </h1>
-        </div>
-        <span class="status-pill" :class="store.status.ready ? 'ready' : 'loading'">
+        <h1 class="brand-mark">
+          <span class="brand-glyph" aria-hidden="true">D</span>
+          <span>DanbooruSearch</span>
+        </h1>
+        <span class="brand-tag">NEXT</span>
+        <span class="status-indicator" :class="store.status.ready ? 'ready' : 'loading'">
           <span class="status-dot" />
           <span>{{ store.status.ready ? '引擎就绪' : store.status.startup_status }}</span>
         </span>
@@ -126,9 +124,10 @@ onBeforeUnmount(() => {
           <span class="hide-sm">注意事项</span>
         </button>
         <button type="button" class="btn btn-ghost btn-sm" @click="infoModal = 'sponsor'">
-          <Coffee :size="14" style="color: var(--pink);" />
+          <Coffee :size="14" />
           <span class="hide-sm">支持作者</span>
         </button>
+        <span class="nav-divider hide-sm" aria-hidden="true" />
         <a href="/" class="btn btn-sm" style="text-decoration: none;" title="切换回 NiceGUI 经典版界面（本地数据完全互通）">
           <ArrowLeftRight :size="13" />
           <span class="hide-sm">经典版</span>
@@ -139,8 +138,8 @@ onBeforeUnmount(() => {
           :title="store.themeMode.value === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
           @click="store.toggleTheme()"
         >
-          <Sun v-if="store.themeMode.value === 'dark'" :size="15" />
-          <Moon v-else :size="15" />
+          <Sun v-if="store.themeMode.value === 'dark'" :size="14" />
+          <Moon v-else :size="14" />
         </button>
       </nav>
     </div>
@@ -154,21 +153,23 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 可关闭更新公告 -->
-    <div v-if="store.showAnnouncement.value" class="announcement-bar">
-      <div class="announcement-main">
-        <Sparkles :size="15" />
-        <strong>{{ store.uiText.value?.help?.update_title }}</strong>
-        <span>{{ store.uiText.value?.help?.update_summary }}</span>
+    <Transition name="panel-slide">
+      <div v-if="store.showAnnouncement.value" class="announcement-bar">
+        <div class="announcement-main">
+          <Sparkles :size="15" />
+          <strong>{{ store.uiText.value?.help?.update_title }}</strong>
+          <span>{{ store.uiText.value?.help?.update_summary }}</span>
+        </div>
+        <div class="announcement-actions">
+          <button type="button" class="btn btn-sm" @click="infoModal = 'update'">
+            {{ store.uiText.value?.help?.update_detail_label || '查看详情' }}
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon" title="关闭公告" @click="store.dismissAnnouncement()">
+            <X :size="14" />
+          </button>
+        </div>
       </div>
-      <div class="announcement-actions">
-        <button type="button" class="btn btn-sm" @click="infoModal = 'update'">
-          {{ store.uiText.value?.help?.update_detail_label || '查看详情' }}
-        </button>
-        <button type="button" class="btn btn-ghost btn-sm btn-icon" title="关闭公告" @click="store.dismissAnnouncement()">
-          <X :size="14" />
-        </button>
-      </div>
-    </div>
+    </Transition>
 
     <!-- 搜索核心区 -->
     <SearchCard :store="store" />
@@ -233,24 +234,26 @@ onBeforeUnmount(() => {
   />
 
   <!-- 悬浮 Wiki 释义卡片 -->
-  <div
-    v-if="wikiTip.visible"
-    class="wiki-floating-tip"
-    :style="{ left: `${wikiTip.x}px`, top: `${wikiTip.y}px` }"
-  >
-    <div style="font-family: var(--font-mono); font-weight: 700; margin-bottom: 3px;">
-      {{ wikiTip.title }}
-      <span v-if="wikiTip.cnName" style="font-family: var(--font-sans); font-weight: 400; opacity: 0.85; margin-left: 6px;">
-        {{ wikiTip.cnName.split(',')[0] }}
-      </span>
+  <Transition name="tip-fade">
+    <div
+      v-if="wikiTip.visible"
+      class="wiki-floating-tip"
+      :style="{ left: `${wikiTip.x}px`, top: `${wikiTip.y}px` }"
+    >
+      <div style="font-family: var(--font-mono); font-weight: 700; margin-bottom: 3px;">
+        {{ wikiTip.title }}
+        <span v-if="wikiTip.cnName" style="font-family: var(--font-sans); font-weight: 400; opacity: 0.85; margin-left: 6px;">
+          {{ wikiTip.cnName.split(',')[0] }}
+        </span>
+      </div>
+      <div style="white-space: pre-line; opacity: 0.95;">{{ wikiTip.wiki }}</div>
     </div>
-    <div style="white-space: pre-line; opacity: 0.95;">{{ wikiTip.wiki }}</div>
-  </div>
+  </Transition>
 
   <!-- Toast 通知栈 -->
-  <div class="toast-stack" aria-live="polite">
+  <TransitionGroup name="toast-motion" tag="div" class="toast-stack" aria-live="polite">
     <div v-for="t in store.toasts.value" :key="t.id" class="toast-item" :class="t.type">
       {{ t.message }}
     </div>
-  </div>
+  </TransitionGroup>
 </template>

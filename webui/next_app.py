@@ -42,6 +42,7 @@ APP_ASSETS_DIR = APP_DIST_DIR / "assets"
 _VALID_LAYERS = ("英文", "中文扩展词", "释义", "中文核心词", "artist")
 _VALID_CATEGORIES = ("General", "Character", "Copyright")
 _VALID_GROUP_MODES = ("off", "expand", "diverse")
+_VALID_REC_SCOPES = ("related", "group", "artist")
 
 _TELEMETRY_COUNTER_EVENTS = frozenset({
     "ui_visit",
@@ -87,6 +88,7 @@ class WebRecommendationsIn(BaseModel):
     tags: list[str] = Field(default_factory=list, max_length=500)
     artist_tags: list[str] = Field(default_factory=list, max_length=500)
     show_nsfw: bool = Field(default=False)
+    scopes: list[str] = Field(default_factory=lambda: list(_VALID_REC_SCOPES))
     related_limit: int = Field(default=50, ge=1, le=200)
     artist_limit: int = Field(default=ARTIST_REC_LIMIT, ge=1, le=128)
 
@@ -301,9 +303,11 @@ def create_next_app_router(
             seen.add(tag)
             seed_tags.append(tag)
 
+        requested_scopes = frozenset(s for s in body.scopes if s in _VALID_REC_SCOPES) or frozenset(_VALID_REC_SCOPES)
         if not seed_tags:
             return api_json({
                 "seed_tags": [],
+                "scopes": sorted(requested_scopes),
                 "related": [],
                 "groups": [],
                 "artists": [],
@@ -314,30 +318,33 @@ def create_next_app_router(
         bundle = await tagger.get_selection_recommendations_async(
             seed_tags,
             show_nsfw=effective_nsfw,
-            scopes=frozenset({"related", "group", "artist"}),
+            scopes=requested_scopes,
             related_limit=body.related_limit,
             artist_limit=body.artist_limit,
             artist_min_cooc=3,
         )
 
         related_rows = []
-        for item in bundle.get("related", []):
-            row = asdict(item)
-            row["reason"] = related_candidate_reason(item.sources)
-            related_rows.append(row)
+        if "related" in requested_scopes:
+            for item in bundle.get("related", []):
+                row = asdict(item)
+                row["reason"] = related_candidate_reason(item.sources)
+                related_rows.append(row)
 
         top_tags_map = bundle.get("artist_top_tags", {})
         artist_rows = []
-        for item in bundle.get("artists", []):
-            row = asdict(item)
-            row["top_tags"] = top_tags_map.get(item.artist, [])
-            row["reason"] = artist_candidate_reason(item.sources)
-            artist_rows.append(row)
+        if "artist" in requested_scopes:
+            for item in bundle.get("artists", []):
+                row = asdict(item)
+                row["top_tags"] = top_tags_map.get(item.artist, [])
+                row["reason"] = artist_candidate_reason(item.sources)
+                artist_rows.append(row)
 
         return api_json({
             "seed_tags": seed_tags,
+            "scopes": sorted(requested_scopes),
             "related": related_rows,
-            "groups": bundle.get("groups", []),
+            "groups": bundle.get("groups", []) if "group" in requested_scopes else [],
             "artists": artist_rows,
         })
 

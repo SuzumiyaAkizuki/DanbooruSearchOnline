@@ -93,6 +93,21 @@ function onRowToggle(row) {
   })
 }
 
+function scoreTierClass(score) {
+  const n = Number(score || 0)
+  if (n >= 0.65) return 'high'
+  if (n >= 0.5) return 'mid'
+  return 'low'
+}
+
+function rowCategoryClass(row) {
+  if (row.layer === 'artist' || row.category === 'Artist') return 'row-cat-Artist'
+  if (row.category === 'General') return 'row-cat-General'
+  if (row.category === 'Character') return 'row-cat-Character'
+  if (row.category === 'Copyright') return 'row-cat-Copyright'
+  return ''
+}
+
 function onRowHover(e, row) {
   if (row._nsfw_blocked) return
   const wiki = row.wiki || (row.artist_top_tags?.length ? `常见标签：${row.artist_top_tags.slice(0, 8).join('、')}` : '')
@@ -107,52 +122,60 @@ function onRowHover(e, row) {
 </script>
 
 <template>
-  <section class="card" aria-label="搜索结果">
+  <section class="surface-box" aria-label="搜索结果">
     <!-- 查询理解 / 概念覆盖 -->
-    <div v-if="store.conceptCoverage.value.length" class="coverage-bar">
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
-        <span class="section-heading" style="font-size: 13px;">查询理解与概念覆盖</span>
-        <span style="font-size: 11px; color: var(--muted);">
-          绿=已选 · 黄=有候选未选（点击筛选） · 红=未覆盖（点击补搜）
-        </span>
-      </div>
-      <div class="coverage-chips">
-        <button
-          type="button"
-          class="cov-chip all"
-          :class="{ active: !store.activeSourceFilter.value }"
-          @click="store.activeSourceFilter.value = ''"
-        >
-          全部结果 ({{ store.results.value.length }})
-        </button>
-        <button
-          v-for="cov in store.conceptCoverage.value"
-          :key="cov.segment"
-          type="button"
-          class="cov-chip"
-          :class="[cov.status, { active: store.activeSourceFilter.value === cov.segment }]"
-          :title="cov.status === 'uncovered' ? '当前未覆盖，点击沿用参数补充搜索（保留已选）' : `命中 ${cov.candidates.length} 个候选，已选 ${cov.selectedCandidates.length} 个`"
-          @click="onConceptClick(cov)"
-        >
-          <span>{{ cov.segment }}</span>
-          <span v-if="cov.status !== 'uncovered'" style="opacity: 0.8;">
-            {{ cov.selectedCandidates.length }}/{{ cov.candidates.length }}
+    <Transition name="panel-slide">
+      <div v-if="store.conceptCoverage.value.length" class="coverage-bar">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <span class="section-heading" style="font-size: 13px;">查询理解与概念覆盖</span>
+          <span style="font-size: 11px; color: var(--muted);">
+            绿=已选 · 黄=有候选未选（点击筛选） · 红=未覆盖（点击补搜）
           </span>
-          <span v-else>+ 补搜</span>
-        </button>
+        </div>
+        <div class="coverage-chips">
+          <button
+            type="button"
+            class="cov-chip all"
+            :class="{ active: !store.activeSourceFilter.value }"
+            @click="store.activeSourceFilter.value = ''"
+          >
+            全部结果 ({{ store.results.value.length }})
+          </button>
+          <button
+            v-for="cov in store.conceptCoverage.value"
+            :key="cov.segment"
+            type="button"
+            class="cov-chip"
+            :class="[cov.status, { active: store.activeSourceFilter.value === cov.segment }]"
+            :title="cov.status === 'uncovered' ? '当前未覆盖，点击沿用参数补充搜索（保留已选）' : `命中 ${cov.candidates.length} 个候选，已选 ${cov.selectedCandidates.length} 个`"
+            @click="onConceptClick(cov)"
+          >
+            <span>{{ cov.segment }}</span>
+            <span v-if="cov.status !== 'uncovered'" style="opacity: 0.8;">
+              {{ cov.selectedCandidates.length }}/{{ cov.candidates.length }}
+            </span>
+            <span v-else>+ 补搜</span>
+          </button>
+        </div>
       </div>
-    </div>
+    </Transition>
 
     <!-- 结果表顶栏 -->
     <div class="panel-header">
-      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
         <h2 class="section-heading">
           搜索结果
-          <span class="count-badge">{{ sortedRows.length }}</span>
+          <span class="meta-num">{{ sortedRows.length }}</span>
         </h2>
         <span v-if="store.lastSearchTimeMs.value > 0" style="font-size: 12px; color: var(--muted); font-family: var(--font-mono);">
           {{ store.lastSearchTimeMs.value }} ms
         </span>
+        <div class="cat-legend hide-sm" aria-label="行底色分类图例">
+          <span class="cat-legend-item"><i class="cat-swatch general" />通用</span>
+          <span class="cat-legend-item"><i class="cat-swatch character" />角色</span>
+          <span class="cat-legend-item"><i class="cat-swatch copyright" />作品</span>
+          <span class="cat-legend-item"><i class="cat-swatch artist" />画师</span>
+        </div>
       </div>
 
       <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
@@ -191,7 +214,7 @@ function onRowHover(e, row) {
 
     <!-- 表格主体 -->
     <template v-else>
-      <div class="table-wrap">
+      <div :key="`${store.searchGeneration.value}-${store.activeSourceFilter.value}-${currentPage}`" class="table-wrap motion-content-reveal">
         <table class="result-table">
           <thead>
             <tr>
@@ -203,7 +226,7 @@ function onRowHover(e, row) {
               <th class="sortable hide-sm" style="width: 66px; text-align: center;" @click="toggleSort('nsfw')">
                 分级
               </th>
-              <th class="sortable" style="width: 108px;" @click="toggleSort('final_score')">
+              <th class="sortable" style="width: 78px;" @click="toggleSort('final_score')">
                 综合分 <ArrowUpDown :size="11" style="vertical-align: -1px;" />
               </th>
               <th v-if="store.config.sw_semantic" class="sortable hide-sm" style="width: 72px;" @click="toggleSort('semantic_score')">
@@ -222,11 +245,13 @@ function onRowHover(e, row) {
             <tr
               v-for="row in pagedRows"
               :key="`${row.category}-${row.tag}`"
-              :class="{
-                'is-selected': store.selectedTagSet.value.has(row.tag),
-                'is-artist-row': row.category === 'Artist' || row.layer === 'artist',
-                'is-blocked': row._nsfw_blocked,
-              }"
+              :class="[
+                rowCategoryClass(row),
+                {
+                  'is-selected': store.selectedTagSet.value.has(row.tag),
+                  'is-blocked': row._nsfw_blocked,
+                },
+              ]"
               @mouseenter="onRowHover($event, row)"
               @mouseleave="emit('hide-wiki')"
             >
@@ -253,9 +278,6 @@ function onRowHover(e, row) {
                       <span>{{ row.tag }}</span>
                       <ExternalLink :size="11" style="opacity: 0.65;" />
                     </a>
-                    <span class="cat-badge" :class="`cat-${row.category || 'Other'}`">
-                      {{ row.category }}
-                    </span>
                     <span v-if="row.alias_from" class="alias-pill" :title="`由废弃标签 ${row.alias_from} 规范化`">
                       Alias
                     </span>
@@ -273,32 +295,14 @@ function onRowHover(e, row) {
               </td>
 
               <td class="hide-sm" style="text-align: center;">
-                <span
-                  v-if="row.nsfw === '1'"
-                  class="cat-badge"
-                  style="background: var(--danger-bg); color: var(--danger-text);"
-                >
-                  NSFW
-                </span>
-                <span
-                  v-else
-                  class="cat-badge"
-                  style="background: var(--success-bg); color: var(--success-text);"
-                >
-                  SFW
-                </span>
+                <span v-if="row.nsfw === '1'" class="nsfw-label adult">NSFW</span>
+                <span v-else class="nsfw-label safe">SFW</span>
               </td>
 
               <td>
-                <div class="score-bar-wrap">
-                  <div class="score-bar">
-                    <div
-                      class="score-bar-fill"
-                      :style="{ width: `${Math.min(100, Math.max(4, Math.round((row.final_score || 0) * 100)))}%` }"
-                    />
-                  </div>
-                  <span>{{ Number(row.final_score || 0).toFixed(3) }}</span>
-                </div>
+                <span class="score-num" :class="scoreTierClass(row.final_score)">
+                  {{ Number(row.final_score || 0).toFixed(3) }}
+                </span>
               </td>
 
               <td v-if="store.config.sw_semantic" class="num-cell hide-sm">

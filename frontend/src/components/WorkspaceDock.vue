@@ -66,12 +66,12 @@ function onChipEnter(e, item) {
 </script>
 
 <template>
-  <section class="workspace-card" aria-label="已选标签工作区">
+  <section class="workspace-section" aria-label="已选标签工作区">
     <div class="workspace-header">
       <div class="workspace-title-row">
         <h2 class="section-heading">
           已选工作区
-          <span class="count-badge">{{ store.workspace.value.selected.length }}</span>
+          <span class="meta-num">{{ store.workspace.value.selected.length }}</span>
         </h2>
         <span
           v-if="store.workspace.value.title"
@@ -142,7 +142,7 @@ function onChipEnter(e, item) {
         >
           <Star :size="13" />
           <span>收藏</span>
-          <span class="count-badge">{{ store.favorites.value.items.length }}</span>
+          <span class="meta-num">{{ store.favorites.value.items.length }}</span>
         </button>
 
         <button
@@ -153,7 +153,7 @@ function onChipEnter(e, item) {
         >
           <History :size="13" />
           <span>历史</span>
-          <span class="count-badge">{{ store.history.value.items.length }}</span>
+          <span class="meta-num">{{ store.history.value.items.length }}</span>
         </button>
 
         <button type="button" class="btn btn-sm" @click="emit('open-import')">
@@ -197,53 +197,58 @@ function onChipEnter(e, item) {
         在下方勾选搜索结果、关联推荐或画师标签，即可自动汇入此处并实时调整权重（数据默认保存在本机浏览器）。
       </span>
 
-      <span
-        v-for="item in store.workspace.value.selected"
-        :key="item.tag"
-        class="weight-chip"
-        :class="chipClass(item)"
-        @mouseenter="onChipEnter($event, item)"
-        @mouseleave="emit('hide-wiki')"
-      >
-        <button
-          type="button"
-          class="chip-btn"
-          title="降低权重 (-0.1)"
-          @click="store.adjustWeight(item.tag, -0.1)"
+      <TransitionGroup v-else name="chip-motion" tag="div" style="display: contents;">
+        <span
+          v-for="item in store.workspace.value.selected"
+          :key="item.tag"
+          class="weight-chip"
+          :class="chipClass(item)"
+          @mouseenter="onChipEnter($event, item)"
+          @mouseleave="emit('hide-wiki')"
         >
-          −
-        </button>
-        <span class="chip-tag-text">
-          {{ store.workspace.value.prompt_format === 'anima' && (isArtistOrigin(item.origin) || store.knownArtistSet.value.has(item.tag)) ? '@' + item.tag : item.tag }}
+          <button
+            type="button"
+            class="chip-btn"
+            title="降低权重 (-0.1)"
+            @click="store.adjustWeight(item.tag, -0.1)"
+          >
+            −
+          </button>
+          <span class="chip-tag-text">
+            {{ store.workspace.value.prompt_format === 'anima' && (isArtistOrigin(item.origin) || store.knownArtistSet.value.has(item.tag)) ? '@' + item.tag : item.tag }}
+          </span>
+          <span v-if="cnShortName(item.cn_name)" class="chip-cn-text">
+            {{ cnShortName(item.cn_name) }}
+          </span>
+          <span v-if="item.weight !== 1.0" class="chip-weight">{{ item.weight.toFixed(1) }}</span>
+          <button
+            type="button"
+            class="chip-btn"
+            title="提高权重 (+0.1)"
+            @click="store.adjustWeight(item.tag, 0.1)"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            class="chip-btn"
+            title="移除此标签"
+            @click="store.removeTag(item.tag)"
+          >
+            <X :size="11" />
+          </button>
         </span>
-        <span v-if="cnShortName(item.cn_name)" class="chip-cn-text">
-          {{ cnShortName(item.cn_name) }}
-        </span>
-        <span v-if="item.weight !== 1.0" class="chip-weight">{{ item.weight.toFixed(1) }}</span>
-        <button
-          type="button"
-          class="chip-btn"
-          title="提高权重 (+0.1)"
-          @click="store.adjustWeight(item.tag, 0.1)"
-        >
-          +
-        </button>
-        <button
-          type="button"
-          class="chip-btn"
-          title="移除此标签"
-          @click="store.removeTag(item.tag)"
-        >
-          <X :size="11" />
-        </button>
-      </span>
+      </TransitionGroup>
     </div>
 
-    <div v-if="showPreview && store.workspace.value.selected.length" class="prompt-preview-bar">
-      <span>{{ store.formattedSelectedPrompt.value }}</span>
-    </div>
+    <Transition name="panel-slide">
+      <div v-if="showPreview && store.workspace.value.selected.length" class="prompt-preview-bar">
+        <span>{{ store.formattedSelectedPrompt.value }}</span>
+      </div>
+    </Transition>
 
-    <div v-if="store.pendingItems.value.length" class="pending-box">
+    <Transition name="panel-slide">
+      <div v-if="store.pendingItems.value.length" class="pending-box">
       <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--warning-text); margin-bottom: 4px;">
         <AlertCircle :size="14" />
         <span>导入待确认（{{ store.pendingItems.value.length }} 项，不会进入最终 Prompt）</span>
@@ -280,5 +285,6 @@ function onChipEnter(e, item) {
         </div>
       </div>
     </div>
+    </Transition>
   </section>
 </template>

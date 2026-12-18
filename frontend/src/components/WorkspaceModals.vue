@@ -184,9 +184,10 @@ watch(
 </script>
 
 <template>
-  <div v-if="activeModal" class="modal-backdrop" @click.self="emit('close')">
+  <Transition name="modal-fade">
+    <div v-if="activeModal" class="modal-backdrop" @click.self="emit('close')">
     <!-- 1. 快捷保存收藏 -->
-    <div v-if="activeModal === 'save-favorite'" class="modal-card modal-sm">
+    <div v-if="activeModal === 'save-favorite'" class="modal-card modal-sm" role="dialog" aria-modal="true" aria-label="保存收藏">
       <div class="modal-header">
         <div>
           <h3 class="modal-title">保存当前工作区为收藏</h3>
@@ -223,13 +224,13 @@ watch(
     </div>
 
     <!-- 2. 收藏面板 -->
-    <div v-else-if="activeModal === 'favorites'" class="modal-card modal-lg">
+    <div v-else-if="activeModal === 'favorites'" class="modal-card modal-lg" role="dialog" aria-modal="true" aria-label="我的收藏">
       <div class="modal-header">
         <div>
           <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-            <Star :size="17" style="color: var(--primary);" />
+            <Star :size="16" style="color: var(--primary);" />
             <span>我的收藏</span>
-            <span class="count-badge">{{ store.favorites.value.items.length }}</span>
+            <span class="meta-num">{{ store.favorites.value.items.length }}</span>
           </h3>
           <p class="modal-subtitle">全部保存在当前浏览器，支持一键复制、恢复覆盖或合并到当前工作区。</p>
         </div>
@@ -270,8 +271,8 @@ watch(
           <div>{{ store.favorites.value.items.length ? '没有匹配关键词的收藏' : '还没有保存任何收藏' }}</div>
         </div>
 
-        <div v-else>
-          <div v-for="fav in filteredFavorites" :key="fav.favorite_id" class="list-item-card">
+        <div v-else class="flat-list">
+          <div v-for="fav in filteredFavorites" :key="fav.favorite_id" class="flat-list-row">
             <template v-if="editingFavId === fav.favorite_id">
               <div style="display: flex; flex-direction: column; gap: 8px;">
                 <input v-model="editFavName" class="field-input" placeholder="收藏名称" />
@@ -291,7 +292,7 @@ watch(
                 <div>
                   <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <strong style="font-size: 14px; color: var(--section-heading);">{{ fav.name }}</strong>
-                    <span class="cat-badge cat-General">{{ (fav.prompt_format || 'sdxl').toUpperCase() }}</span>
+                    <span class="fmt-tag">{{ (fav.prompt_format || 'sdxl').toUpperCase() }}</span>
                     <span style="font-size: 12px; color: var(--muted);">{{ fav.selected.length }} 个标签</span>
                     <span style="font-size: 11px; color: var(--subtle); font-family: var(--font-mono);">
                       {{ formatHistoryTime(fav.updated_at) }}
@@ -334,9 +335,7 @@ watch(
                 </div>
               </div>
 
-              <div
-                style="font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); background: var(--surface); padding: 6px 9px; border-radius: 6px; border: 1px solid var(--cell-border); word-break: break-word;"
-              >
+              <div class="code-snippet">
                 {{ formatPromptEntries(fav.selected, fav.prompt_format || 'sdxl') }}
               </div>
             </template>
@@ -346,13 +345,13 @@ watch(
     </div>
 
     <!-- 3. 历史记录面板 -->
-    <div v-else-if="activeModal === 'history'" class="modal-card modal-lg">
+    <div v-else-if="activeModal === 'history'" class="modal-card modal-lg" role="dialog" aria-modal="true" aria-label="搜索历史">
       <div class="modal-header">
         <div>
           <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-            <History :size="17" style="color: var(--primary);" />
+            <History :size="16" style="color: var(--primary);" />
             <span>搜索历史</span>
-            <span class="count-badge">{{ store.history.value.items.length }}</span>
+            <span class="meta-num">{{ store.history.value.items.length }}</span>
           </h3>
           <p class="modal-subtitle">每次搜索自动记录查询、参数与工作区快照（最多保留 100 条）。</p>
         </div>
@@ -380,8 +379,8 @@ watch(
           <div>暂无搜索历史记录</div>
         </div>
 
-        <div v-else>
-          <div v-for="entry in filteredHistory" :key="entry.history_id" class="list-item-card">
+        <div v-else class="flat-list">
+          <div v-for="entry in filteredHistory" :key="entry.history_id" class="flat-list-row">
             <div style="display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
               <div style="min-width: 0; flex: 1;">
                 <div style="font-weight: 600; color: var(--section-heading); word-break: break-word;">
@@ -438,7 +437,7 @@ watch(
     </div>
 
     <!-- 4. Prompt 导入弹窗 -->
-    <div v-else-if="activeModal === 'import'" class="modal-card modal-lg">
+    <div v-else-if="activeModal === 'import'" class="modal-card modal-lg" role="dialog" aria-modal="true" aria-label="导入 Prompt">
       <div class="modal-header">
         <div>
           <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
@@ -469,7 +468,7 @@ watch(
           <span v-if="importError" style="font-size: 12px; color: var(--danger-text);">{{ importError }}</span>
         </div>
 
-        <div v-if="importPreview" class="list-item-card" style="gap: 10px;">
+        <div v-if="importPreview" class="flat-list-row" style="border-top: 1px solid var(--cell-border); gap: 10px;">
           <div style="display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px;">
             <span>共解析 <strong>{{ importPreview.parsed_count }}</strong> 项</span>
             <span style="color: var(--success-text);">可导入 <strong>{{ importPreview.items.length }}</strong> 项</span>
@@ -506,7 +505,7 @@ watch(
     </div>
 
     <!-- 5. 备份与迁移弹窗 -->
-    <div v-else-if="activeModal === 'backup'" class="modal-card">
+    <div v-else-if="activeModal === 'backup'" class="modal-card" role="dialog" aria-modal="true" aria-label="备份与迁移">
       <div class="modal-header">
         <div>
           <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
@@ -522,8 +521,8 @@ watch(
         </button>
       </div>
 
-      <div class="modal-body" style="display: flex; flex-direction: column; gap: 14px;">
-        <div class="list-item-card">
+      <div class="modal-body flat-list" style="padding-top: 4px;">
+        <div class="flat-list-row">
           <div style="font-weight: 600; color: var(--section-heading);">导出完整备份</div>
           <div style="font-size: 12px; color: var(--muted);">
             当前包含：工作区 {{ store.workspace.value.selected.length }} 词 · 历史 {{ store.history.value.items.length }} 条 · 收藏 {{ store.favorites.value.items.length }} 条
@@ -536,7 +535,7 @@ watch(
           </div>
         </div>
 
-        <div class="list-item-card">
+        <div class="flat-list-row">
           <div style="font-weight: 600; color: var(--section-heading);">从 JSON 文件恢复</div>
           <input type="file" accept=".json,application/json" style="font-size: 12px;" @change="onBackupFileChange" />
           <div v-if="backupError" style="font-size: 12px; color: var(--danger-text);">{{ backupError }}</div>
@@ -556,7 +555,7 @@ watch(
           </div>
         </div>
 
-        <div class="list-item-card" style="border-color: var(--danger-border);">
+        <div class="flat-list-row" style="border-bottom: none;">
           <div style="display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--danger-text);">
             <AlertTriangle :size="15" />
             <span>危险操作：清除全部浏览器本地数据</span>
@@ -579,4 +578,5 @@ watch(
       </div>
     </div>
   </div>
+  </Transition>
 </template>

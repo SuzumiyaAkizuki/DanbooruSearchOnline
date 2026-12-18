@@ -113,6 +113,9 @@ export function createSearchStore() {
   const groupList = ref([])
   const artistList = ref([])
   const recSeedTags = ref([])
+  const relatedDirty = ref(false)
+  const groupDirty = ref(false)
+  const searchGeneration = ref(0)
 
   // 标签附加元数据缓存（wiki / cn_name）
   const tagMetaCache = reactive({})
@@ -309,12 +312,16 @@ export function createSearchStore() {
     }
   }
 
-  function toggleTag(tag, { cn_name = '', origin = 'semantic_search', source = '', wiki = '' } = {}) {
+  function toggleTag(
+    tag,
+    { cn_name = '', origin = 'semantic_search', source = '', wiki = '', refreshScopes = null } = {}
+  ) {
     const clean = String(tag || '').trim()
     if (!clean) return
     pushUndo()
     const idx = workspace.value.selected.findIndex((i) => i.tag === clean)
-    if (idx >= 0) {
+    const added = idx < 0
+    if (!added) {
       workspace.value.selected.splice(idx, 1)
     } else {
       workspace.value.selected.push({
@@ -335,7 +342,43 @@ export function createSearchStore() {
     }
     workspace.value.updated_at = utcNowIso()
     persistWorkspace()
-    scheduleRecommendations()
+
+    // 遵循原版推荐稳定性策略：
+    // - 勾选「关联推荐」时不自动刷新关联推荐，仅更新擅长画师并标记待手动刷新
+    // - 勾选「同类标签」时不打乱当前标签组列表，仅刷新关联+画师并标记组待刷新
+    // - 勾选「推荐画师」不触发推荐列表重排
+    let targetScopes = refreshScopes
+    if (targetScopes === null) {
+      if (origin === 'related_recommendation') {
+        targetScopes = ['artist']
+        if (workspace.value.selected.length) {
+          relatedDirty.value = true
+          groupDirty.value = true
+        }
+      } else if (origin === 'tag_group') {
+        targetScopes = ['related', 'artist']
+        if (workspace.value.selected.length) {
+          groupDirty.value = true
+        }
+      } else if (origin === 'artist_recommendation' || origin === 'artist_search') {
+        targetScopes = []
+      } else {
+        targetScopes = ['related', 'group', 'artist']
+      }
+    }
+
+    if (!workspace.value.selected.length) {
+      relatedList.value = []
+      groupList.value = []
+      artistList.value = []
+      recSeedTags.value = []
+      relatedDirty.value = false
+      groupDirty.value = false
+      return
+    }
+    if (targetScopes.length) {
+      scheduleRecommendations({ scopes: targetScopes })
+    }
   }
 
   function removeTag(tag) {
@@ -386,6 +429,8 @@ export function createSearchStore() {
     groupList.value = []
     artistList.value = []
     recSeedTags.value = []
+    relatedDirty.value = false
+    groupDirty.value = false
     notify('已清空当前工作区标签', 'info')
   }
 
@@ -547,6 +592,7 @@ export function createSearchStore() {
       results.value = data.results || []
       keywords.value = data.keywords || []
       segments.value = data.segments || []
+      searchGeneration.value += 1
       lastSearchQuery.value = q
       lastSearchTimeMs.value = data.took_ms || 0
       lastSearchTs.value = performance.now()
@@ -588,18 +634,33 @@ export function createSearchStore() {
 
   let recTimer = null
   let recAbort = null
+  let pendingScopes = new Set()
 
-  function scheduleRecommendations(immediate = false) {
+  function scheduleRecommendations(options = {}) {
+    const isBool = typeof options === 'boolean'
+    const immediate = isBool ? options : Boolean(options?.immediate)
+    const requestedScopes =
+      !isBool && Array.isArray(options?.scopes) && options.scopes.length
+        ? options.scopes
+        : ['related', 'group', 'artist']
+
+    for (const s of requestedScopes) pendingScopes.add(s)
+
     if (recTimer) window.clearTimeout(recTimer)
     const run = async () => {
+      const scopes = Array.from(pendingScopes)
+      pendingScopes = new Set()
       const tags = workspace.value.selected.map((i) => i.tag)
       if (!tags.length || !status.ready) {
         relatedList.value = []
         groupList.value = []
         artistList.value = []
         recSeedTags.value = []
+        relatedDirty.value = false
+        groupDirty.value = false
         return
       }
+      if (!scopes.length) return
       if (recAbort) recAbort.abort()
       recAbort = new AbortController()
       recLoading.value = true
@@ -609,22 +670,32 @@ export function createSearchStore() {
             tags,
             artist_tags: Array.from(knownArtistSet.value),
             show_nsfw: Boolean(nsfwAllowed.value && config.show_nsfw),
+            scopes,
             related_limit: 50,
             artist_limit: constants.value.artist_rec_limit || 64,
           },
           recAbort.signal
         )
+        const returnedScopes = new Set(data.scopes || scopes)
         recSeedTags.value = data.seed_tags || []
-        relatedList.value = data.related || []
-        groupList.value = data.groups || []
-        artistList.value = data.artists || []
-        for (const r of relatedList.value) {
-          tagMetaCache[r.tag] = { cn_name: r.cn_name || '', wiki: r.wiki || '' }
-        }
-        for (const g of groupList.value) {
-          for (const t of g.tags || []) {
-            tagMetaCache[t.tag] = { cn_name: t.cn_name || '', wiki: t.wiki || '' }
+        if (returnedScopes.has('related')) {
+          relatedList.value = data.related || []
+          relatedDirty.value = false
+          for (const r of relatedList.value) {
+            tagMetaCache[r.tag] = { cn_name: r.cn_name || '', wiki: r.wiki || '' }
           }
+        }
+        if (returnedScopes.has('group')) {
+          groupList.value = data.groups || []
+          groupDirty.value = false
+          for (const g of groupList.value) {
+            for (const t of g.tags || []) {
+              tagMetaCache[t.tag] = { cn_name: t.cn_name || '', wiki: t.wiki || '' }
+            }
+          }
+        }
+        if (returnedScopes.has('artist')) {
+          artistList.value = data.artists || []
         }
       } catch (err) {
         if (err.name === 'AbortError') return
@@ -633,7 +704,20 @@ export function createSearchStore() {
       }
     }
     if (immediate) run()
-    else recTimer = window.setTimeout(run, 180)
+    else recTimer = window.setTimeout(run, 160)
+  }
+
+  function manualRefreshRecommendations(scopes = ['related', 'group', 'artist']) {
+    if (!workspace.value.selected.length) {
+      relatedList.value = []
+      groupList.value = []
+      artistList.value = []
+      relatedDirty.value = false
+      groupDirty.value = false
+      return
+    }
+    scheduleRecommendations({ scopes, immediate: true })
+    notify('已根据当前已选标签刷新推荐', 'info', 1600)
   }
 
   async function hydrateMissingMetadata(tags) {
@@ -1032,6 +1116,9 @@ export function createSearchStore() {
     groupList,
     artistList,
     recSeedTags,
+    relatedDirty,
+    groupDirty,
+    searchGeneration,
     tagMetaCache,
     toasts,
     selectedMap,
@@ -1049,6 +1136,7 @@ export function createSearchStore() {
     markCustomMode,
     performSearch,
     scheduleRecommendations,
+    manualRefreshRecommendations,
     toggleTag,
     removeTag,
     adjustWeight,
