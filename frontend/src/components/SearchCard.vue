@@ -19,16 +19,21 @@ const props = defineProps({
 const showAdvanced = ref(false)
 const modeOrder = ['完整场景', '精确查词', '概念扩展', '描述查词', '自定义']
 const layerLabels = {
-  英文: '英文名',
-  中文扩展词: '中文扩展',
-  释义: 'Wiki 释义',
-  中文核心词: '中文核心',
+  英文: '英文标签',
+  中文扩展词: '中文别名',
+  释义: '词条释义',
+  中文核心词: '中文主词',
   artist: '画师名',
 }
 const catLabels = {
-  General: 'General 通用',
-  Character: 'Character 角色',
-  Copyright: 'Copyright 作品',
+  General: '通用',
+  Character: '角色',
+  Copyright: '作品',
+}
+const groupModeLabels = {
+  off: '默认',
+  diverse: '同类去重',
+  expand: '补充同类',
 }
 
 function onKeydown(e) {
@@ -61,14 +66,24 @@ function onNsfwChange() {
 </script>
 
 <template>
-  <section class="surface-box search-section" aria-label="标签语义搜索">
+  <section class="surface-box search-section" aria-label="标签搜索">
+    <div class="search-stage-head">
+      <h2 class="search-stage-title">描述想要的画面，找到准确的标签与画师</h2>
+      <div class="palette-marks" aria-hidden="true">
+        <i class="pm-general" />
+        <i class="pm-character" />
+        <i class="pm-copyright" />
+        <i class="pm-artist" />
+      </div>
+    </div>
+
     <div class="search-input-row">
       <div class="search-textarea-wrap">
         <textarea
           v-model="store.query.value"
           class="search-textarea"
           rows="3"
-          placeholder="输入中文/英文画面描述、角色特征或标签（支持空格、逗号、顿号分隔独立概念，Enter 搜索，Shift+Enter 换行）"
+          placeholder="描述人物、服饰、场景或画风，中英文都可以；多个想法可用空格或逗号隔开，按 Enter 搜索"
           @keydown="onKeydown"
         />
         <button
@@ -78,7 +93,7 @@ function onNsfwChange() {
           title="清空输入"
           @click="store.query.value = ''"
         >
-          <X :size="14" />
+          <X :size="16" />
         </button>
       </div>
       <button
@@ -87,14 +102,14 @@ function onNsfwChange() {
         :disabled="store.searching.value || !store.status.ready"
         @click="store.performSearch()"
       >
-        <Loader2 v-if="store.searching.value" :size="16" class="spin" />
-        <Search v-else :size="16" />
-        <span>{{ store.searching.value ? '检索中…' : '搜索标签' }}</span>
+        <Loader2 v-if="store.searching.value" :size="18" class="spin" />
+        <Search v-else :size="18" />
+        <span>{{ store.searching.value ? '搜索中…' : '开始搜索' }}</span>
       </button>
     </div>
 
     <div class="search-controls-bar">
-      <div class="mode-tabs" role="tablist" aria-label="检索模式预设">
+      <div class="mode-tabs" role="tablist" aria-label="搜索模式">
         <button
           v-for="mode in modeOrder"
           :key="mode"
@@ -108,20 +123,20 @@ function onNsfwChange() {
       </div>
 
       <div class="quick-toggles">
-        <label class="toggle-label" title="自动拆分长句概念分别检索；用空格或逗号/顿号分隔 ≤7 字片段时按整体匹配">
+        <label class="toggle-label" title="自动将长句子拆成多个画面要素分别查找">
           <input
             v-model="store.config.use_segmentation"
             type="checkbox"
             @change="store.markCustomMode()"
           />
-          <Sparkles :size="14" />
+          <Sparkles :size="15" />
           <span>智能分词</span>
         </label>
 
         <label
           class="toggle-label"
           :class="{ disabled: !store.nsfwAllowed.value }"
-          :title="store.nsfwAllowed.value ? '关闭时自动模糊并禁选 NSFW 标签' : '当前平台已禁用 NSFW 显示'"
+          :title="store.nsfwAllowed.value ? '关闭时自动遮挡成人向标签，开启后立即显示' : '当前平台已禁用 NSFW 显示'"
         >
           <input
             v-model="store.config.show_nsfw"
@@ -129,7 +144,7 @@ function onNsfwChange() {
             :disabled="!store.nsfwAllowed.value"
             @change="onNsfwChange"
           />
-          <ShieldAlert :size="14" />
+          <ShieldAlert :size="15" />
           <span>显示 NSFW</span>
         </label>
 
@@ -139,10 +154,10 @@ function onNsfwChange() {
           :class="{ 'btn-accent': showAdvanced }"
           @click="showAdvanced = !showAdvanced"
         >
-          <SlidersHorizontal :size="13" />
-          <span>高级参数</span>
-          <ChevronUp v-if="showAdvanced" :size="13" />
-          <ChevronDown v-else :size="13" />
+          <SlidersHorizontal :size="14" />
+          <span>高级设置</span>
+          <ChevronUp v-if="showAdvanced" :size="14" />
+          <ChevronDown v-else :size="14" />
         </button>
       </div>
     </div>
@@ -151,7 +166,7 @@ function onNsfwChange() {
       <div v-if="showAdvanced" class="advanced-panel">
       <div class="adv-field">
         <div class="adv-label">
-          <span>单概念 Top K</span>
+          <span>每个词条返回数量</span>
           <span class="adv-value">{{ store.config.top_k }}</span>
         </div>
         <input
@@ -167,7 +182,7 @@ function onNsfwChange() {
 
       <div class="adv-field">
         <div class="adv-label">
-          <span>结果数量上限</span>
+          <span>总结果上限</span>
           <span class="adv-value">{{ store.config.limit }}</span>
         </div>
         <input
@@ -183,7 +198,7 @@ function onNsfwChange() {
 
       <div class="adv-field">
         <div class="adv-label">
-          <span>热度权重</span>
+          <span>热门优先程度</span>
           <span class="adv-value">{{ store.config.popularity_weight.toFixed(2) }}</span>
         </div>
         <input
@@ -199,8 +214,8 @@ function onNsfwChange() {
 
       <div class="adv-field">
         <div class="adv-label">
-          <span>标签组模式</span>
-          <span class="adv-value">{{ store.config.group_mode }}</span>
+          <span>同类结果整理</span>
+          <span class="adv-value">{{ groupModeLabels[store.config.group_mode] || store.config.group_mode }}</span>
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
           <select
@@ -208,9 +223,9 @@ function onNsfwChange() {
             class="field-select"
             @change="store.persistConfig()"
           >
-            <option value="off">关闭 (off)</option>
-            <option value="diverse">同组去重多样化 (diverse)</option>
-            <option value="expand">同组扩展 (expand)</option>
+            <option value="off">默认</option>
+            <option value="diverse">同类去重，结果更多样</option>
+            <option value="expand">自动补充同类标签</option>
           </select>
           <input
             v-if="store.config.group_mode === 'diverse'"
@@ -219,7 +234,7 @@ function onNsfwChange() {
             min="1"
             max="10"
             class="field-input"
-            style="width: 68px;"
+            style="width: 72px;"
             title="每组最多保留条数"
             @change="store.persistConfig()"
           />
@@ -227,9 +242,9 @@ function onNsfwChange() {
       </div>
 
       <div class="adv-field">
-        <div class="adv-label"><span>向量检索层</span></div>
+        <div class="adv-label"><span>匹配范围</span></div>
         <div class="adv-checks">
-          <label v-for="layer in DEFAULT_LAYERS" :key="layer" class="toggle-label" style="font-size: 12px;">
+          <label v-for="layer in DEFAULT_LAYERS" :key="layer" class="toggle-label" style="font-size: 13.5px;">
             <input
               type="checkbox"
               :checked="store.config.selected_layers[layer]"
@@ -241,9 +256,9 @@ function onNsfwChange() {
       </div>
 
       <div class="adv-field">
-        <div class="adv-label"><span>标签类别过滤</span></div>
+        <div class="adv-label"><span>标签类型</span></div>
         <div class="adv-checks">
-          <label v-for="cat in DEFAULT_CATEGORIES" :key="cat" class="toggle-label" style="font-size: 12px;">
+          <label v-for="cat in DEFAULT_CATEGORIES" :key="cat" class="toggle-label" style="font-size: 13.5px;">
             <input
               type="checkbox"
               :checked="store.config.selected_cats[cat]"
@@ -255,19 +270,19 @@ function onNsfwChange() {
       </div>
 
       <div class="adv-field">
-        <div class="adv-label"><span>结果表附加列</span></div>
+        <div class="adv-label"><span>列表附加信息</span></div>
         <div class="adv-checks">
-          <label class="toggle-label" style="font-size: 12px;">
+          <label class="toggle-label" style="font-size: 13.5px;">
             <input v-model="store.config.sw_semantic" type="checkbox" @change="store.persistConfig()" />
-            <span>语义分</span>
+            <span>语义相关度</span>
           </label>
-          <label class="toggle-label" style="font-size: 12px;">
+          <label class="toggle-label" style="font-size: 13.5px;">
             <input v-model="store.config.sw_layer" type="checkbox" @change="store.persistConfig()" />
-            <span>匹配层</span>
+            <span>命中方式</span>
           </label>
-          <label class="toggle-label" style="font-size: 12px;">
+          <label class="toggle-label" style="font-size: 13.5px;">
             <input v-model="store.config.sw_source" type="checkbox" @change="store.persistConfig()" />
-            <span>匹配来源</span>
+            <span>对应输入</span>
           </label>
         </div>
       </div>

@@ -159,10 +159,19 @@ onBeforeUnmount(() => {
     <div class="topbar-inner">
       <div class="brand-group">
         <h1 class="brand-mark">
-          <span class="brand-glyph" aria-hidden="true">D</span>
+          <svg
+            class="brand-emblem"
+            viewBox="0 0 28 28"
+            fill="none"
+            aria-hidden="true"
+          >
+            <rect x="2" y="2" width="11" height="11" rx="2" fill="var(--blue)" />
+            <rect x="15" y="2" width="11" height="11" rx="2" fill="var(--green)" />
+            <rect x="2" y="15" width="11" height="11" rx="2" fill="var(--purple)" />
+            <rect x="15" y="15" width="11" height="11" rx="2" fill="var(--pink)" />
+          </svg>
           <span>DanbooruSearch</span>
         </h1>
-        <span class="brand-tag">NEXT</span>
         <span
           class="status-indicator"
           :class="serviceStatusState"
@@ -175,24 +184,24 @@ onBeforeUnmount(() => {
 
       <nav class="nav-actions" aria-label="主导航">
         <button type="button" class="btn btn-ghost btn-sm" @click="infoModal = 'tutorial'">
-          <BookOpen :size="14" />
+          <BookOpen :size="15" />
           <span class="hide-sm">教程</span>
         </button>
         <button type="button" class="btn btn-ghost btn-sm" @click="infoModal = 'docs'">
-          <FileCode2 :size="14" />
+          <FileCode2 :size="15" />
           <span class="hide-sm">文档与集成</span>
         </button>
         <button type="button" class="btn btn-ghost btn-sm" @click="infoModal = 'notice'">
-          <Info :size="14" />
+          <Info :size="15" />
           <span class="hide-sm">注意事项</span>
         </button>
         <button type="button" class="btn btn-ghost btn-sm" @click="infoModal = 'sponsor'">
-          <Coffee :size="14" />
+          <Coffee :size="15" />
           <span class="hide-sm">支持作者</span>
         </button>
         <span class="nav-divider hide-sm" aria-hidden="true" />
-        <a href="/" class="btn btn-sm" style="text-decoration: none;" title="切换回 NiceGUI 经典版界面（本地数据完全互通）">
-          <ArrowLeftRight :size="13" />
+        <a href="/" class="btn btn-sm" style="text-decoration: none;" title="切换回经典版界面，已选标签、历史与收藏会自动同步">
+          <ArrowLeftRight :size="14" />
           <span class="hide-sm">经典版</span>
         </a>
         <button
@@ -201,8 +210,8 @@ onBeforeUnmount(() => {
           :title="store.themeMode.value === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
           @click="store.toggleTheme()"
         >
-          <Sun v-if="store.themeMode.value === 'dark'" :size="14" />
-          <Moon v-else :size="14" />
+          <Sun v-if="store.themeMode.value === 'dark'" :size="16" />
+          <Moon v-else :size="16" />
         </button>
       </nav>
     </div>
@@ -211,8 +220,8 @@ onBeforeUnmount(() => {
   <main class="page-shell">
     <!-- 初始化报错提示 -->
     <div v-if="store.bootstrapError.value" class="announcement-bar" style="background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text);">
-      <span>服务配置加载失败：{{ store.bootstrapError.value }}</span>
-      <button type="button" class="btn btn-sm" @click="store.init()">重试</button>
+      <span>页面加载遇到问题：{{ store.bootstrapError.value }}</span>
+      <button type="button" class="btn btn-sm" @click="store.init()">重新加载</button>
     </div>
 
     <!-- 可关闭更新公告 -->

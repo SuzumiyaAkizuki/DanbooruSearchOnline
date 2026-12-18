@@ -171,14 +171,14 @@ async function onSubmitTranslationFeedback() {
           rows="4"
           placeholder="可选：说明期望搜到什么标签，或哪里匹配不准确"
         />
-        <p style="margin: 0; font-size: 11.5px; color: var(--muted);">
+        <p style="margin: 0; font-size: 13px; color: var(--muted);">
           {{ store.uiText.value?.dialogs?.search_feedback_privacy }}
         </p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn" @click="emit('close')">取消</button>
         <button type="button" class="btn btn-primary" :disabled="submitting" @click="onSubmitSearchFeedback">
-          <Send :size="13" />
+          <Send :size="14" />
           <span>{{ submitting ? '提交中…' : '提交反馈' }}</span>
         </button>
       </div>
@@ -188,31 +188,31 @@ async function onSubmitTranslationFeedback() {
     <div v-else-if="activeModal === 'translation-feedback' && feedbackRow" class="modal-card modal-sm" role="dialog" aria-modal="true" aria-label="反馈词条翻译有误">
       <div class="modal-header">
         <div>
-          <h3 class="modal-title">反馈词条翻译有误</h3>
+          <h3 class="modal-title">反馈词条翻译</h3>
           <p class="modal-subtitle" style="font-family: var(--font-mono);">{{ feedbackRow.tag }}</p>
         </div>
         <button type="button" class="btn btn-ghost btn-icon" @click="emit('close')"><X :size="16" /></button>
       </div>
-      <div class="modal-body" style="display: flex; flex-direction: column; gap: 10px;">
-        <div style="font-size: 12px; color: var(--muted);">
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="font-size: 13.5px; color: var(--muted);">
           当前中文含义：<strong>{{ feedbackRow.cn_name || '（空）' }}</strong>
         </div>
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">建议更准确的中文译名</label>
+          <label style="display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 5px;">建议的中文译名</label>
           <input v-model="transSuggested" class="field-input" placeholder="例如：洛琪希、袜子、双手叉腰" />
         </div>
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">补充说明（可选）</label>
+          <label style="display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 5px;">补充说明（可选）</label>
           <textarea v-model="transDetails" class="field-textarea" rows="3" placeholder="可选：补充语境或错误原因" />
         </div>
-        <p style="margin: 0; font-size: 11.5px; color: var(--muted);">
+        <p style="margin: 0; font-size: 13px; color: var(--muted);">
           {{ store.uiText.value?.dialogs?.translation_feedback_privacy }}
         </p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn" @click="emit('close')">取消</button>
         <button type="button" class="btn btn-primary" :disabled="submitting" @click="onSubmitTranslationFeedback">
-          <Send :size="13" />
+          <Send :size="14" />
           <span>{{ submitting ? '提交中…' : '提交纠错' }}</span>
         </button>
       </div>

@@ -588,15 +588,15 @@ export function formatHistorySettings(settings, presets = {}) {
 
 export function selectedTagReason(origin, source) {
   const s = String(source || '').trim()
-  if (origin === 'semantic_search') return s ? `来自搜索：${s}` : '来自语义搜索'
+  if (origin === 'semantic_search') return s ? `来自搜索：${s}` : '来自搜索'
   if (origin === 'related_recommendation') return s ? `来自关联推荐：${s}` : '来自关联推荐'
-  if (origin === 'tag_group') return s ? `来自标签组：${s}` : '来自标签组'
+  if (origin === 'tag_group') return s ? `来自同类标签：${s}` : '来自同类标签'
   if (origin === 'artist_search' || origin === 'artist_recommendation') {
-    return s ? `根据已选 ${s} 推荐` : '根据当前已选视觉标签推荐'
+    return s ? `根据已选 ${s} 推荐` : '根据当前已选标签推荐'
   }
-  if (origin === 'prompt_import' || origin === 'prompt_import_artist') return '来自导入 Prompt'
-  if (origin === 'favorite_restore') return s ? `来自收藏：${s}` : '来自收藏恢复'
-  if (origin === 'backup_import') return '来自 JSON 备份'
+  if (origin === 'prompt_import' || origin === 'prompt_import_artist') return '来自导入的提示词'
+  if (origin === 'favorite_restore') return s ? `来自收藏：${s}` : '来自收藏'
+  if (origin === 'backup_import') return '来自备份恢复'
   return s ? `来源：${s}` : '已选标签'
 }
 
@@ -632,11 +632,11 @@ export function computeConceptCoverage(segments, results, selectedTags, minScore
 
 export function pendingReasonLabel(reason) {
   const map = {
-    not_found: '词库中未找到',
-    ambiguous_compact: '存在多个候选，需手动选择',
-    alias_target_missing: '官方 Alias 目标不在当前词库（频数 < 100）',
-    nsfw_blocked: 'NSFW 标签在当前保护模式下已跳过',
-    artist_not_found: '画师共现库中未找到',
+    not_found: '词库中未收录',
+    ambiguous_compact: '匹配到多个候选，请手动选择',
+    alias_target_missing: '对应的标准标签暂未收录',
+    nsfw_blocked: '成人向标签当前已跳过',
+    artist_not_found: '暂未收录该画师',
   }
   return map[reason] || reason || '待确认'
 }

@@ -147,7 +147,7 @@ function onManualRefresh() {
 </script>
 
 <template>
-  <aside class="surface-box" aria-label="共现与画师推荐">
+  <aside class="surface-box" aria-label="搭配推荐与擅长画师">
     <div class="rec-tabs">
       <button
         type="button"
@@ -155,7 +155,7 @@ function onManualRefresh() {
         :class="{ active: activeTab === 'related' }"
         @click="activeTab = 'related'"
       >
-        <Network :size="13" />
+        <Network :size="15" />
         <span>关联推荐</span>
         <span class="meta-num">{{ store.relatedList.value.length }}</span>
       </button>
@@ -166,7 +166,7 @@ function onManualRefresh() {
         :class="{ active: activeTab === 'artists' }"
         @click="activeTab = 'artists'"
       >
-        <Palette :size="13" />
+        <Palette :size="15" />
         <span>擅长画师</span>
         <span class="meta-num">{{ store.artistList.value.length }}</span>
       </button>
@@ -177,22 +177,21 @@ function onManualRefresh() {
         :class="{ active: activeTab === 'groups' }"
         @click="activeTab = 'groups'"
       >
-        <Layers :size="13" />
+        <Layers :size="15" />
         <span>同类标签</span>
         <span class="meta-num">{{ store.groupList.value.length }}</span>
       </button>
     </div>
 
-    <!-- 手动刷新提示工具栏（勾选关联推荐后列表保持稳定，由用户主动决定何时刷新） -->
     <div v-if="store.workspace.value.selected.length" class="rec-toolbar">
       <span v-if="activeTab === 'related'">
-        {{ store.relatedDirty.value ? '已选标签有变更，当前列表已保持稳定' : '勾选关联标签不会打乱列表，需更新请手动刷新' }}
+        {{ store.relatedDirty.value ? '已选标签已更新' : '常与当前标签一起出现' }}
       </span>
       <span v-else-if="activeTab === 'artists'">
-        根据当前已选视觉标签实时推荐画师
+        擅长绘制这些元素的画师
       </span>
       <span v-else>
-        {{ store.groupDirty.value ? '已选标签有变更，可点击刷新同类标签' : '基于已选标签的 Tag Group 扩展' }}
+        {{ store.groupDirty.value ? '已选标签已更新' : '同一主题下的相关标签' }}
       </span>
 
       <button
@@ -200,21 +199,21 @@ function onManualRefresh() {
         class="btn btn-sm"
         :class="{ 'refresh-btn-dirty': isCurrentTabDirty }"
         :disabled="store.recLoading.value"
-        title="根据当前最新已选标签手动刷新推荐"
+        title="按当前已选标签更新推荐内容"
         @click="onManualRefresh"
       >
         <span v-if="isCurrentTabDirty && !store.recLoading.value" class="dirty-dot" />
-        <RefreshCw :size="12" :class="{ spin: store.recLoading.value }" />
-        <span>{{ isCurrentTabDirty ? '根据已选刷新' : '刷新推荐' }}</span>
+        <RefreshCw :size="14" :class="{ spin: store.recLoading.value }" />
+        <span>{{ isCurrentTabDirty ? '刷新推荐' : '刷新' }}</span>
       </button>
     </div>
 
     <!-- 未选标签提示 -->
     <div v-if="!store.workspace.value.selected.length" class="empty-state">
-      <Network :size="28" style="opacity: 0.4;" />
-      <div style="font-weight: 600; color: var(--section-heading);">勾选任意标签自动触发推荐</div>
-      <div style="font-size: 12px;">
-        基于 Danbooru 共现矩阵补充常见搭配标签、同类标签组与擅长画师。
+      <Network :size="30" style="opacity: 0.4;" />
+      <div class="empty-state-title">勾选标签后，这里会出现搭配推荐</div>
+      <div class="empty-state-sub">
+        为你补充常见搭配、同主题词条与风格契合的画师。
       </div>
     </div>
 
@@ -222,7 +221,7 @@ function onManualRefresh() {
       <!-- Tab 1: 关联推荐 -->
       <div v-if="activeTab === 'related'" key="tab-related">
         <div v-if="!store.relatedList.value.length" class="empty-state">
-          <div>{{ store.recLoading.value ? '正在计算共现推荐…' : '暂无共现关联标签' }}</div>
+          <div>{{ store.recLoading.value ? '正在寻找搭配标签…' : '暂时没有更多搭配推荐' }}</div>
         </div>
         <template v-else>
           <Transition :name="relatedDir" mode="out-in">
@@ -239,7 +238,7 @@ function onManualRefresh() {
                 <input
                   type="checkbox"
                   :checked="store.selectedTagSet.value.has(item.tag)"
-                  style="margin-top: 3px; accent-color: var(--primary); cursor: pointer;"
+                  style="margin-top: 3px; width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer;"
                   @click.stop
                   @change="toggleRelated(item)"
                 />
@@ -262,9 +261,9 @@ function onManualRefresh() {
                   </div>
                   <div class="rec-sub">
                     <span v-if="item.cn_name" style="color: var(--text);">{{ cnShortName(item.cn_name) }}</span>
-                    <span>共现 {{ Number(item.cooc_count || 0).toLocaleString() }}</span>
+                    <span>同图 {{ Number(item.cooc_count || 0).toLocaleString() }}</span>
                   </div>
-                  <div style="font-size: 11px; color: var(--subtle); margin-top: 2px;">
+                  <div style="font-size: 12px; color: var(--subtle); margin-top: 3px;">
                     {{ item.reason }}
                   </div>
                 </div>
@@ -276,11 +275,11 @@ function onManualRefresh() {
             <span>共 {{ store.relatedList.value.length }} 条</span>
             <div style="display: flex; align-items: center; gap: 6px;">
               <button type="button" class="btn btn-sm btn-icon" :disabled="relatedPage <= 1" @click="stepRelatedPage(-1)">
-                <ChevronLeft :size="14" />
+                <ChevronLeft :size="15" />
               </button>
               <span style="font-family: var(--font-mono);">{{ relatedPage }} / {{ relatedTotalPages }}</span>
               <button type="button" class="btn btn-sm btn-icon" :disabled="relatedPage >= relatedTotalPages" @click="stepRelatedPage(1)">
-                <ChevronRight :size="14" />
+                <ChevronRight :size="15" />
               </button>
             </div>
           </div>
@@ -290,7 +289,7 @@ function onManualRefresh() {
       <!-- Tab 2: 推荐擅长画师 -->
       <div v-else-if="activeTab === 'artists'" key="tab-artists">
         <div v-if="!store.artistList.value.length" class="empty-state">
-          <div>{{ store.recLoading.value ? '正在匹配擅长画师…' : '当前已选标签暂无画师推荐' }}</div>
+          <div>{{ store.recLoading.value ? '正在寻找擅长画师…' : '当前已选标签暂无画师推荐' }}</div>
         </div>
         <template v-else>
           <Transition :name="artistDir" mode="out-in">
@@ -305,7 +304,7 @@ function onManualRefresh() {
                 <input
                   type="checkbox"
                   :checked="store.selectedTagSet.value.has(item.artist)"
-                  style="margin-top: 3px; accent-color: var(--pink); cursor: pointer;"
+                  style="margin-top: 3px; width: 16px; height: 16px; accent-color: var(--pink); cursor: pointer;"
                   @click.stop
                   @change="toggleArtist(item)"
                 />
@@ -320,7 +319,7 @@ function onManualRefresh() {
                       @click.stop
                     >
                       <span>{{ store.workspace.value.prompt_format === 'anima' ? '@' + item.artist : item.artist }}</span>
-                      <ExternalLink :size="11" style="opacity: 0.6;" />
+                      <ExternalLink :size="12" style="opacity: 0.65;" />
                     </a>
                     <span class="num-cell" style="color: var(--pink); font-weight: 700;">
                       {{ Number(item.score || 0).toFixed(2) }}
@@ -328,8 +327,8 @@ function onManualRefresh() {
                   </div>
                   <div class="rec-sub">
                     <span>作品 {{ Number(item.post_count || 0).toLocaleString() }}</span>
-                    <span>共现 {{ Number(item.cooc_count || 0).toLocaleString() }}</span>
-                    <span>命中 {{ item.hit_count }} 词</span>
+                    <span>同图 {{ Number(item.cooc_count || 0).toLocaleString() }}</span>
+                    <span>契合 {{ item.hit_count }} 词</span>
                   </div>
                   <div v-if="item.top_tags?.length" class="artist-tags-wrap">
                     <span v-for="t in item.top_tags.slice(0, 6)" :key="t" class="mini-tag">
@@ -345,33 +344,33 @@ function onManualRefresh() {
             <span>共 {{ store.artistList.value.length }} 位画师</span>
             <div style="display: flex; align-items: center; gap: 6px;">
               <button type="button" class="btn btn-sm btn-icon" :disabled="artistPage <= 1" @click="stepArtistPage(-1)">
-                <ChevronLeft :size="14" />
+                <ChevronLeft :size="15" />
               </button>
               <span style="font-family: var(--font-mono);">{{ artistPage }} / {{ artistTotalPages }}</span>
               <button type="button" class="btn btn-sm btn-icon" :disabled="artistPage >= artistTotalPages" @click="stepArtistPage(1)">
-                <ChevronRight :size="14" />
+                <ChevronRight :size="15" />
               </button>
             </div>
           </div>
         </template>
       </div>
 
-      <!-- Tab 3: 同类标签（Tag Groups） -->
+      <!-- Tab 3: 同类标签 -->
       <div v-else key="tab-groups">
         <div v-if="!store.groupList.value.length" class="empty-state">
-          <div>{{ store.recLoading.value ? '正在查找同类标签组…' : '当前已选标签暂无匹配的标签组' }}</div>
+          <div>{{ store.recLoading.value ? '正在整理同类标签…' : '当前已选标签暂无同主题词条' }}</div>
         </div>
         <div v-else>
           <div v-for="group in store.groupList.value" :key="group.group" class="group-block">
             <button type="button" class="group-header" @click="toggleGroupExpand(group.group)">
               <span>
                 {{ group.group_cn_name || group.group }}
-                <span style="font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 6px;">
-                  ({{ (group.tags || []).length }} 词 · 命中 {{ (group.sources || []).join('、') }})
+                <span style="font-size: 12.5px; color: var(--muted); font-weight: 400; margin-left: 6px;">
+                  ({{ (group.tags || []).length }} 词 · 来自 {{ (group.sources || []).join('、') }})
                 </span>
               </span>
-              <ChevronUp v-if="expandedGroups[group.group]" :size="15" />
-              <ChevronDown v-else :size="15" />
+              <ChevronUp v-if="expandedGroups[group.group]" :size="16" />
+              <ChevronDown v-else :size="16" />
             </button>
 
             <Transition name="panel-slide">
@@ -388,7 +387,7 @@ function onManualRefresh() {
                   <input
                     type="checkbox"
                     :checked="store.selectedTagSet.value.has(t.tag)"
-                    style="accent-color: var(--primary); cursor: pointer; flex-shrink: 0;"
+                    style="width: 15px; height: 15px; accent-color: var(--primary); cursor: pointer; flex-shrink: 0;"
                     @click.stop
                     @change="toggleGroupTag(group, t)"
                   />

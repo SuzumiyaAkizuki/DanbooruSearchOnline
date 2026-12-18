@@ -434,7 +434,7 @@ export function createSearchStore() {
     recSeedTags.value = []
     relatedDirty.value = false
     groupDirty.value = false
-    notify('已清空当前工作区标签', 'info')
+    notify('已清空当前已选标签', 'info')
   }
 
   function dismissPending(pendingItem) {
@@ -572,7 +572,7 @@ export function createSearchStore() {
     }
     if (overrideQuery !== null) query.value = q
     if (!status.ready) {
-      notify(status.startup_status || '引擎正在初始化，请稍候…', 'info')
+      notify(status.startup_status || '服务正在启动，请稍候…', 'info')
       return
     }
 
@@ -720,7 +720,7 @@ export function createSearchStore() {
       return
     }
     scheduleRecommendations({ scopes, immediate: true })
-    notify('已根据当前已选标签刷新推荐', 'info', 1600)
+    notify('推荐列表已刷新', 'info', 1600)
   }
 
   async function hydrateMissingMetadata(tags) {
@@ -767,7 +767,7 @@ export function createSearchStore() {
     persistConfig()
     hydrateMissingMetadata(workspace.value.selected.map((i) => i.tag))
     scheduleRecommendations(true)
-    notify(`已恢复历史工作区（${workspace.value.selected.length} 个标签）`, 'success')
+    notify(`已恢复当时的已选标签（${workspace.value.selected.length} 个）`, 'success')
   }
 
   function historyAppendSearch(entry) {
@@ -792,7 +792,7 @@ export function createSearchStore() {
 
   function saveCurrentAsFavorite(name, notes = '') {
     if (!workspace.value.selected.length) {
-      notify('当前工作区没有已选标签，无法保存收藏', 'warning')
+      notify('先勾选至少一个标签，再保存为收藏', 'warning')
       return false
     }
     const cleanName = String(name || '').trim()
@@ -964,7 +964,7 @@ export function createSearchStore() {
     persistFavorites()
     hydrateMissingMetadata(workspace.value.selected.map((i) => i.tag))
     scheduleRecommendations(true)
-    notify(mode === 'replace' ? '已用备份替换本地数据' : '已合并备份到本地数据', 'success')
+    notify(mode === 'replace' ? '已用备份覆盖本地数据' : '已合并备份数据', 'success')
   }
 
   function clearAllLocalData() {

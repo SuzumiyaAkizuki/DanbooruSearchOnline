@@ -190,18 +190,18 @@ watch(
     <div v-if="activeModal === 'save-favorite'" class="modal-card modal-sm" role="dialog" aria-modal="true" aria-label="保存收藏">
       <div class="modal-header">
         <div>
-          <h3 class="modal-title">保存当前工作区为收藏</h3>
+          <h3 class="modal-title">保存为收藏</h3>
           <p class="modal-subtitle">
-            包含 {{ store.workspace.value.selected.length }} 个已选标签、权重与 {{ store.workspace.value.prompt_format.toUpperCase() }} 格式
+            包含当前 {{ store.workspace.value.selected.length }} 个已选标签、权重与 {{ store.workspace.value.prompt_format.toUpperCase() }} 格式
           </p>
         </div>
         <button type="button" class="btn btn-ghost btn-icon" @click="emit('close')">
           <X :size="16" />
         </button>
       </div>
-      <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 14px;">
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">收藏名称 *</label>
+          <label style="display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 5px;">收藏名称 *</label>
           <input
             v-model="favName"
             class="field-input"
@@ -210,8 +210,8 @@ watch(
           />
         </div>
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">备注（可选）</label>
-          <textarea v-model="favNotes" class="field-textarea" rows="3" placeholder="记录适用模型、搭配思路等" />
+          <label style="display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 5px;">备注（可选）</label>
+          <textarea v-model="favNotes" class="field-textarea" rows="3" placeholder="记录适用模型或搭配思路" />
         </div>
       </div>
       <div class="modal-footer">
@@ -232,7 +232,7 @@ watch(
             <span>我的收藏</span>
             <span class="meta-num">{{ store.favorites.value.items.length }}</span>
           </h3>
-          <p class="modal-subtitle">全部保存在当前浏览器，支持一键复制、恢复覆盖或合并到当前工作区。</p>
+          <p class="modal-subtitle">保存在当前浏览器，支持一键复制、载入覆盖或合并到当前已选标签。</p>
         </div>
         <button type="button" class="btn btn-ghost btn-icon" @click="emit('close')">
           <X :size="16" />
@@ -353,7 +353,7 @@ watch(
             <span>搜索历史</span>
             <span class="meta-num">{{ store.history.value.items.length }}</span>
           </h3>
-          <p class="modal-subtitle">每次搜索自动记录查询、参数与工作区快照（最多保留 100 条）。</p>
+          <p class="modal-subtitle">自动记录最近 100 次搜索和当时的已选标签。</p>
         </div>
         <button type="button" class="btn btn-ghost btn-icon" @click="emit('close')">
           <X :size="16" />
@@ -386,21 +386,21 @@ watch(
                 <div style="font-weight: 600; color: var(--section-heading); word-break: break-word;">
                   {{ entry.query }}
                 </div>
-                <div style="font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; gap: 10px; flex-wrap: wrap;">
+                <div style="font-size: 13px; color: var(--muted); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap;">
                   <span style="font-family: var(--font-mono);">{{ formatHistoryTime(entry.searched_at) }}</span>
                   <span>{{ formatHistorySettings(entry.settings, store.presets.value) }}</span>
-                  <span>快照已选 {{ entry.workspace?.selected?.length || 0 }} 词</span>
+                  <span>当时已选 {{ entry.workspace?.selected?.length || 0 }} 词</span>
                 </div>
               </div>
 
-              <div style="display: flex; gap: 5px; flex-wrap: wrap; align-items: flex-start;">
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-start;">
                 <button
                   type="button"
                   class="btn btn-sm btn-primary"
-                  title="恢复原查询与参数并立即搜索"
+                  title="用当时的描述与设置重新搜索"
                   @click="store.historyReplaySearch(entry); emit('close')"
                 >
-                  <Search :size="12" />
+                  <Search :size="14" />
                   <span>重新搜索</span>
                 </button>
                 <button
@@ -409,17 +409,17 @@ watch(
                   title="恢复当时的已选标签、权重与格式"
                   @click="store.historyRestoreWorkspace(entry); emit('close')"
                 >
-                  <RotateCcw :size="12" />
-                  <span>恢复工作区</span>
+                  <RotateCcw :size="14" />
+                  <span>恢复已选</span>
                 </button>
                 <button
                   type="button"
                   class="btn btn-sm"
-                  title="保留当前工作区并用当前参数追加查询"
+                  title="保留当前已选标签，并用这条描述继续搜索"
                   @click="store.historyAppendSearch(entry); emit('close')"
                 >
-                  <Plus :size="12" />
-                  <span>追加查询</span>
+                  <Plus :size="14" />
+                  <span>继续搜</span>
                 </button>
                 <button
                   type="button"
@@ -427,7 +427,7 @@ watch(
                   title="删除记录"
                   @click="store.deleteHistoryItem(entry.history_id)"
                 >
-                  <Trash2 :size="12" />
+                  <Trash2 :size="14" />
                 </button>
               </div>
             </div>
@@ -441,11 +441,11 @@ watch(
       <div class="modal-header">
         <div>
           <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-            <FileUp :size="17" style="color: var(--primary);" />
-            <span>导入 Prompt</span>
+            <FileUp :size="18" style="color: var(--primary);" />
+            <span>导入提示词</span>
           </h3>
           <p class="modal-subtitle">
-            {{ store.uiText.value?.dialogs?.prompt_import_description || '支持逗号/换行分隔、权重语法及 @artist，自动执行 Danbooru Alias 规范化。' }}
+            支持粘贴常见提示词（含权重和 @画师名），自动整理为标准标签。
           </p>
         </div>
         <button type="button" class="btn btn-ghost btn-icon" @click="emit('close')">
@@ -469,16 +469,16 @@ watch(
         </div>
 
         <div v-if="importPreview" class="flat-list-row" style="border-top: 1px solid var(--cell-border); gap: 10px;">
-          <div style="display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px;">
-            <span>共解析 <strong>{{ importPreview.parsed_count }}</strong> 项</span>
+          <div style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 13.5px;">
+            <span>共识别 <strong>{{ importPreview.parsed_count }}</strong> 项</span>
             <span style="color: var(--success-text);">可导入 <strong>{{ importPreview.items.length }}</strong> 项</span>
-            <span style="color: var(--info-text);">Alias/纠错 <strong>{{ importPreview.corrections.length }}</strong> 项</span>
+            <span style="color: var(--info-text);">自动转为标准名 <strong>{{ importPreview.corrections.length }}</strong> 项</span>
             <span style="color: var(--warning-text);">待确认 <strong>{{ importPreview.pending.length }}</strong> 项</span>
-            <span style="color: var(--muted);">重复合并 {{ importPreview.duplicate_count }} 项</span>
+            <span style="color: var(--muted);">已合并重复 {{ importPreview.duplicate_count }} 项</span>
           </div>
 
-          <div v-if="importPreview.corrections.length" style="font-size: 12px;">
-            <div style="font-weight: 600; margin-bottom: 4px; color: var(--info-text);">自动规范化 / Alias 替换：</div>
+          <div v-if="importPreview.corrections.length" style="font-size: 13px;">
+            <div style="font-weight: 600; margin-bottom: 5px; color: var(--info-text);">已自动转换为标准标签：</div>
             <div style="display: flex; flex-wrap: wrap; gap: 6px;">
               <span v-for="(c, i) in importPreview.corrections" :key="i" class="alias-pill">
                 {{ c.original }} → {{ c.canonical }}
@@ -486,8 +486,8 @@ watch(
             </div>
           </div>
 
-          <div v-if="importPreview.pending.length" style="font-size: 12px;">
-            <div style="font-weight: 600; margin-bottom: 4px; color: var(--warning-text);">以下内容将进入待确认区：</div>
+          <div v-if="importPreview.pending.length" style="font-size: 13px;">
+            <div style="font-weight: 600; margin-bottom: 5px; color: var(--warning-text);">以下词条需要确认：</div>
             <div v-for="(p, i) in importPreview.pending.slice(0, 12)" :key="i" style="color: var(--muted);">
               · <code>{{ p.original }}</code> — {{ pendingReasonLabel(p.reason) }}
             </div>
@@ -498,8 +498,8 @@ watch(
       <div class="modal-footer">
         <button type="button" class="btn" @click="emit('close')">取消</button>
         <button type="button" class="btn btn-primary" :disabled="!importPreview" @click="confirmImport">
-          <Check :size="14" />
-          <span>确认导入工作区</span>
+          <Check :size="15" />
+          <span>确认导入</span>
         </button>
       </div>
     </div>
@@ -509,11 +509,11 @@ watch(
       <div class="modal-header">
         <div>
           <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-            <HardDriveDownload :size="17" style="color: var(--primary);" />
-            <span>备份、迁移与本地数据</span>
+            <HardDriveDownload :size="18" style="color: var(--primary);" />
+            <span>备份与恢复</span>
           </h3>
           <p class="modal-subtitle">
-            {{ store.uiText.value?.dialogs?.backup_description || '导出包含当前配置、工作区、历史和收藏的完整 JSON 文件，与经典版 100% 互通。' }}
+            导出或恢复你的已选标签、搜索历史、收藏与偏好设置。
           </p>
         </div>
         <button type="button" class="btn btn-ghost btn-icon" @click="emit('close')">
@@ -523,33 +523,33 @@ watch(
 
       <div class="modal-body flat-list" style="padding-top: 4px;">
         <div class="flat-list-row">
-          <div style="font-weight: 600; color: var(--section-heading);">导出完整备份</div>
-          <div style="font-size: 12px; color: var(--muted);">
-            当前包含：工作区 {{ store.workspace.value.selected.length }} 词 · 历史 {{ store.history.value.items.length }} 条 · 收藏 {{ store.favorites.value.items.length }} 条
+          <div style="font-weight: 600; color: var(--section-heading);">导出备份文件</div>
+          <div style="font-size: 13px; color: var(--muted);">
+            当前包含：已选 {{ store.workspace.value.selected.length }} 词 · 历史 {{ store.history.value.items.length }} 条 · 收藏 {{ store.favorites.value.items.length }} 条
           </div>
           <div>
             <button type="button" class="btn btn-primary btn-sm" @click="downloadBackup">
-              <Download :size="13" />
-              <span>下载 JSON 备份文件</span>
+              <Download :size="14" />
+              <span>下载备份</span>
             </button>
           </div>
         </div>
 
         <div class="flat-list-row">
-          <div style="font-weight: 600; color: var(--section-heading);">从 JSON 文件恢复</div>
-          <input type="file" accept=".json,application/json" style="font-size: 12px;" @change="onBackupFileChange" />
-          <div v-if="backupError" style="font-size: 12px; color: var(--danger-text);">{{ backupError }}</div>
-          <div v-if="backupParsed" style="display: flex; flex-direction: column; gap: 8px; font-size: 12px;">
+          <div style="font-weight: 600; color: var(--section-heading);">从备份文件恢复</div>
+          <input type="file" accept=".json,application/json" style="font-size: 13px;" @change="onBackupFileChange" />
+          <div v-if="backupError" style="font-size: 13px; color: var(--danger-text);">{{ backupError }}</div>
+          <div v-if="backupParsed" style="display: flex; flex-direction: column; gap: 8px; font-size: 13px;">
             <div style="color: var(--success-text);">
-              校验通过：工作区 {{ backupParsed.workspace.selected.length }} 词 · 历史 {{ backupParsed.history.items.length }} 条 · 收藏 {{ backupParsed.favorites.items.length }} 条
+              文件有效：已选 {{ backupParsed.workspace.selected.length }} 词 · 历史 {{ backupParsed.history.items.length }} 条 · 收藏 {{ backupParsed.favorites.items.length }} 条
             </div>
             <div style="display: flex; gap: 8px;">
               <button type="button" class="btn btn-sm btn-primary" @click="confirmBackupImport('merge')">
-                <Upload :size="12" />
+                <Upload :size="14" />
                 <span>合并导入（推荐）</span>
               </button>
               <button type="button" class="btn btn-sm btn-danger" @click="confirmBackupImport('replace')">
-                替换全部本地数据
+                覆盖当前数据
               </button>
             </div>
           </div>
@@ -557,19 +557,19 @@ watch(
 
         <div class="flat-list-row" style="border-bottom: none;">
           <div style="display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--danger-text);">
-            <AlertTriangle :size="15" />
-            <span>危险操作：清除全部浏览器本地数据</span>
+            <AlertTriangle :size="16" />
+            <span>清除本机保存的全部数据</span>
           </div>
-          <div style="font-size: 12px; color: var(--muted);">
-            将永久删除本机保存的配置、工作区、搜索历史与全部收藏（建议先下载备份）。
+          <div style="font-size: 13px; color: var(--muted);">
+            会永久清空当前浏览器里的已选标签、搜索历史与全部收藏，建议先下载备份。
           </div>
           <div>
             <button v-if="!confirmClearAll" type="button" class="btn btn-sm btn-danger" @click="confirmClearAll = true">
-              清空全部本地数据
+              清除全部本地数据
             </button>
             <div v-else style="display: flex; gap: 8px; align-items: center;">
               <button type="button" class="btn btn-sm btn-danger" @click="executeClearAll">
-                确认永久清空
+                确认永久清除
               </button>
               <button type="button" class="btn btn-sm" @click="confirmClearAll = false">取消</button>
             </div>

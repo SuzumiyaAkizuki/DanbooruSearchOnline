@@ -127,9 +127,9 @@ function onRowHover(e, row) {
     <Transition name="panel-slide">
       <div v-if="store.conceptCoverage.value.length" class="coverage-bar">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
-          <span class="section-heading" style="font-size: 13px;">查询理解与概念覆盖</span>
-          <span style="font-size: 11px; color: var(--muted);">
-            绿=已选 · 黄=有候选未选（点击筛选） · 红=未覆盖（点击补搜）
+          <span class="section-heading" style="font-size: 14.5px;">拆分词汇</span>
+          <span style="font-size: 12.5px; color: var(--muted);">
+            绿色已选 · 黄色可筛选 · 红色点击补搜
           </span>
         </div>
         <div class="coverage-chips">
@@ -139,7 +139,7 @@ function onRowHover(e, row) {
             :class="{ active: !store.activeSourceFilter.value }"
             @click="store.activeSourceFilter.value = ''"
           >
-            全部结果 ({{ store.results.value.length }})
+            全部 ({{ store.results.value.length }})
           </button>
           <button
             v-for="cov in store.conceptCoverage.value"
@@ -147,7 +147,7 @@ function onRowHover(e, row) {
             type="button"
             class="cov-chip"
             :class="[cov.status, { active: store.activeSourceFilter.value === cov.segment }]"
-            :title="cov.status === 'uncovered' ? '当前未覆盖，点击沿用参数补充搜索（保留已选）' : `命中 ${cov.candidates.length} 个候选，已选 ${cov.selectedCandidates.length} 个`"
+            :title="cov.status === 'uncovered' ? '暂未找到对应结果，点击单独补搜（保留当前已选）' : `找到 ${cov.candidates.length} 个候选，已选 ${cov.selectedCandidates.length} 个`"
             @click="onConceptClick(cov)"
           >
             <span>{{ cov.segment }}</span>
@@ -167,7 +167,7 @@ function onRowHover(e, row) {
           搜索结果
           <span class="meta-num">{{ sortedRows.length }}</span>
         </h2>
-        <span v-if="store.lastSearchTimeMs.value > 0" style="font-size: 12px; color: var(--muted); font-family: var(--font-mono);">
+        <span v-if="store.lastSearchTimeMs.value > 0" style="font-size: 13px; color: var(--muted); font-family: var(--font-mono);">
           {{ store.lastSearchTimeMs.value }} ms
         </span>
         <div class="cat-legend hide-sm" aria-label="行底色分类图例">
@@ -178,24 +178,24 @@ function onRowHover(e, row) {
         </div>
       </div>
 
-      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
         <button
           type="button"
           class="btn btn-sm"
           :disabled="!sortedRows.length"
           @click="store.copyAllResults()"
         >
-          <Copy :size="13" />
+          <Copy :size="15" />
           <span>复制全部</span>
         </button>
         <button
           type="button"
           class="btn btn-sm"
           :disabled="!(store.lastSearchQuery.value || store.query.value).trim()"
-          title="检索效果不理想？提交反馈帮助改进引擎"
+          title="没找到想要的标签？告诉我们，帮助持续改进"
           @click="emit('open-search-feedback')"
         >
-          <MessageSquareWarning :size="13" />
+          <MessageSquareWarning :size="15" />
           <span>没搜到？</span>
         </button>
       </div>
@@ -203,12 +203,12 @@ function onRowHover(e, row) {
 
     <!-- 空态 -->
     <div v-if="!sortedRows.length" class="empty-state">
-      <SearchX :size="32" style="opacity: 0.45;" />
-      <div style="font-weight: 600; color: var(--section-heading);">
-        {{ store.lastSearchQuery.value ? '没有找到符合当前筛选条件的标签' : '输入一段中文或英文描述开始搜索' }}
+      <SearchX :size="34" style="opacity: 0.42;" />
+      <div class="empty-state-title">
+        {{ store.lastSearchQuery.value ? '当前条件下没有匹配的标签' : '描述一个画面试试看' }}
       </div>
-      <div style="font-size: 12px;">
-        {{ store.lastSearchQuery.value ? '尝试放宽类别/检索层、调高 Top K，或点击右上角「没搜到？」反馈。' : '例如：「白色水手服的少女在雨中奔跑」「命运石之门的助手」「赛博朋克 霓虹灯 雨夜」' }}
+      <div class="empty-state-sub">
+        {{ store.lastSearchQuery.value ? '可以放宽标签类型、调高返回数量，或点击右上角「没搜到？」告诉我们。' : '试试「白色水手服的少女在雨中奔跑」「命运石之门的助手」或「赛博朋克 霓虹灯 雨夜」' }}
       </div>
     </div>
 
@@ -229,16 +229,16 @@ function onRowHover(e, row) {
               <th class="sortable" style="width: 78px;" @click="toggleSort('final_score')">
                 综合分 <ArrowUpDown :size="11" style="vertical-align: -1px;" />
               </th>
-              <th v-if="store.config.sw_semantic" class="sortable hide-sm" style="width: 72px;" @click="toggleSort('semantic_score')">
-                语义分
+              <th v-if="store.config.sw_semantic" class="sortable hide-sm" style="width: 82px;" @click="toggleSort('semantic_score')">
+                相关度
               </th>
-              <th class="sortable hide-sm" style="width: 78px;" @click="toggleSort('count')">
-                热度 <ArrowUpDown :size="11" style="vertical-align: -1px;" />
+              <th class="sortable hide-sm" style="width: 84px;" @click="toggleSort('count')">
+                热度 <ArrowUpDown :size="12" style="vertical-align: -1px;" />
               </th>
-              <th v-if="store.config.sw_layer" class="hide-sm">匹配层</th>
-              <th v-if="store.config.sw_source" class="hide-sm">匹配来源</th>
+              <th v-if="store.config.sw_layer" class="hide-sm">命中方式</th>
+              <th v-if="store.config.sw_source" class="hide-sm">对应输入</th>
               <th class="hide-sm">推荐原因</th>
-              <th style="width: 34px;"></th>
+              <th style="width: 38px;"></th>
             </tr>
           </thead>
           <tbody>
@@ -260,7 +260,7 @@ function onRowHover(e, row) {
                   type="checkbox"
                   :checked="store.selectedTagSet.value.has(row.tag)"
                   :disabled="row._nsfw_blocked"
-                  style="accent-color: var(--primary); width: 15px; height: 15px; cursor: pointer;"
+                  style="accent-color: var(--primary); width: 16px; height: 16px; cursor: pointer;"
                   @change="onRowToggle(row)"
                 />
               </td>
@@ -276,10 +276,10 @@ function onRowHover(e, row) {
                       @click.stop
                     >
                       <span>{{ row.tag }}</span>
-                      <ExternalLink :size="11" style="opacity: 0.65;" />
+                      <ExternalLink :size="12" style="opacity: 0.65;" />
                     </a>
-                    <span v-if="row.alias_from" class="alias-pill" :title="`由废弃标签 ${row.alias_from} 规范化`">
-                      Alias
+                    <span v-if="row.alias_from" class="alias-pill" :title="`已自动转换为标准标签（原名：${row.alias_from}）`">
+                      标准名
                     </span>
                   </div>
                   <div v-if="row.artist_top_tags?.length" class="artist-tags-wrap">
@@ -313,11 +313,11 @@ function onRowHover(e, row) {
                 {{ Number(row.count || 0).toLocaleString() }}
               </td>
 
-              <td v-if="store.config.sw_layer" class="hide-sm" style="font-size: 12px; color: var(--muted);">
+              <td v-if="store.config.sw_layer" class="hide-sm" style="font-size: 13px; color: var(--muted);">
                 {{ row.layer }}
               </td>
 
-              <td v-if="store.config.sw_source" class="hide-sm" style="font-size: 12px; color: var(--muted);">
+              <td v-if="store.config.sw_source" class="hide-sm" style="font-size: 13px; color: var(--muted);">
                 {{ row.source }}
               </td>
 
@@ -330,10 +330,10 @@ function onRowHover(e, row) {
                   v-if="!row._nsfw_blocked && row.category !== 'Artist'"
                   type="button"
                   class="btn btn-ghost btn-sm btn-icon row-action-btn"
-                  title="反馈此词条中文翻译有误"
+                  title="反馈这个词条的中文翻译"
                   @click.stop="emit('open-translation-feedback', row)"
                 >
-                  <Flag :size="13" />
+                  <Flag :size="14" />
                 </button>
               </td>
             </tr>
