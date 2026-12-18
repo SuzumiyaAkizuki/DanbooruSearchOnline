@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import {
   BookOpen,
   FileCode2,
@@ -25,7 +25,8 @@ const workspaceModal = ref('')
 const infoModal = ref('')
 const feedbackRow = ref(null)
 
-// 悬浮 Wiki 气泡
+// 悬浮 Wiki 气泡（实时跟随鼠标）
+const wikiTipRef = ref(null)
 const wikiTip = reactive({
   visible: false,
   title: '',
@@ -34,28 +35,80 @@ const wikiTip = reactive({
   x: 0,
   y: 0,
 })
+let lastPointerX = 0
+let lastPointerY = 0
+
+function positionWiki(clientX, clientY) {
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const el = wikiTipRef.value
+  const tipW = el?.offsetWidth || 340
+  const tipH = el?.offsetHeight || 110
+  const gapX = 14
+  const gapY = 16
+  const margin = 12
+
+  let x = clientX + gapX
+  if (x + tipW > vw - margin) {
+    x = clientX - tipW - gapX
+  }
+  x = Math.max(margin, Math.min(x, vw - tipW - margin))
+
+  let y = clientY + gapY
+  if (y + tipH > vh - margin) {
+    y = clientY - tipH - gapY
+  }
+  y = Math.max(margin, Math.min(y, vh - tipH - margin))
+
+  wikiTip.x = Math.round(x)
+  wikiTip.y = Math.round(y)
+}
 
 function showWiki({ event, title, cnName, wiki }) {
   if (!wiki) return
-  const rect = event?.currentTarget?.getBoundingClientRect?.()
-  const vw = window.innerWidth
-  const vh = window.innerHeight
-  const tipW = 360
-  let x = rect ? rect.left + 16 : (event?.clientX || 20) + 14
-  let y = rect ? rect.bottom + 8 : (event?.clientY || 20) + 14
-  if (x + tipW > vw - 16) x = Math.max(12, vw - tipW - 16)
-  if (y + 180 > vh - 16 && rect) y = Math.max(12, rect.top - 150)
+  lastPointerX = typeof event?.clientX === 'number' ? event.clientX : lastPointerX || 20
+  lastPointerY = typeof event?.clientY === 'number' ? event.clientY : lastPointerY || 20
   wikiTip.title = title
   wikiTip.cnName = cnName || ''
   wikiTip.wiki = wiki
-  wikiTip.x = x
-  wikiTip.y = y
+  positionWiki(lastPointerX, lastPointerY)
   wikiTip.visible = true
+  nextTick(() => {
+    if (wikiTip.visible) positionWiki(lastPointerX, lastPointerY)
+  })
 }
 
 function hideWiki() {
   wikiTip.visible = false
 }
+
+function onGlobalMouseMove(e) {
+  lastPointerX = e.clientX
+  lastPointerY = e.clientY
+  if (wikiTip.visible) {
+    positionWiki(e.clientX, e.clientY)
+  }
+}
+
+const serviceStatusState = computed(() => {
+  if (!store.status.ready) return 'loading'
+  return store.status.busy ? 'busy' : 'ready'
+})
+
+const serviceStatusLabel = computed(() => {
+  if (!store.status.ready) {
+    return store.status.startup_status || '正在启动服务…'
+  }
+  const parts = [
+    store.status.busy ? '服务繁忙' : '服务可用',
+    `${Number(store.status.online_sessions || 0)} 个在线页面`,
+  ]
+  const active = Number(store.status.load?.active || 0)
+  const waiting = Number(store.status.load?.waiting || 0)
+  if (active > 0) parts.push(`正在处理 ${active} 个任务`)
+  if (waiting > 0) parts.push(`等待 ${waiting} 个`)
+  return parts.join(' · ')
+})
 
 function openTranslationFeedback(row) {
   feedbackRow.value = row
@@ -87,11 +140,17 @@ function onGlobalKeydown(e) {
 onMounted(() => {
   store.init()
   window.addEventListener('keydown', onGlobalKeydown)
+  window.addEventListener('mousemove', onGlobalMouseMove, { passive: true })
+  window.addEventListener('scroll', hideWiki, { passive: true, capture: true })
+  window.addEventListener('blur', hideWiki)
 })
 
 onBeforeUnmount(() => {
   store.destroy()
   window.removeEventListener('keydown', onGlobalKeydown)
+  window.removeEventListener('mousemove', onGlobalMouseMove)
+  window.removeEventListener('scroll', hideWiki, { capture: true })
+  window.removeEventListener('blur', hideWiki)
 })
 </script>
 
@@ -104,9 +163,13 @@ onBeforeUnmount(() => {
           <span>DanbooruSearch</span>
         </h1>
         <span class="brand-tag">NEXT</span>
-        <span class="status-indicator" :class="store.status.ready ? 'ready' : 'loading'">
+        <span
+          class="status-indicator"
+          :class="serviceStatusState"
+          :title="serviceStatusLabel"
+        >
           <span class="status-dot" />
-          <span>{{ store.status.ready ? '引擎就绪' : store.status.startup_status }}</span>
+          <span>{{ serviceStatusLabel }}</span>
         </span>
       </div>
 
@@ -237,6 +300,7 @@ onBeforeUnmount(() => {
   <Transition name="tip-fade">
     <div
       v-if="wikiTip.visible"
+      ref="wikiTipRef"
       class="wiki-floating-tip"
       :style="{ left: `${wikiTip.x}px`, top: `${wikiTip.y}px` }"
     >

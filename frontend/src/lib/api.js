@@ -25,12 +25,27 @@ async function requestJson(url, options = {}) {
   return data
 }
 
-export function fetchBootstrap() {
-  return requestJson('/web-api/bootstrap', { method: 'GET' })
+function appendClientId(url, clientId) {
+  if (!clientId) return url
+  return `${url}?client_id=${encodeURIComponent(clientId)}`
 }
 
-export function fetchStatus() {
-  return requestJson('/web-api/status', { method: 'GET' })
+export function fetchBootstrap(clientId = '') {
+  return requestJson(appendClientId('/web-api/bootstrap', clientId), { method: 'GET' })
+}
+
+export function fetchStatus(clientId = '') {
+  return requestJson(appendClientId('/web-api/status', clientId), { method: 'GET' })
+}
+
+export function notifyPresenceLeave(clientId = '') {
+  if (!clientId) return
+  const url = appendClientId('/web-api/presence/leave', clientId)
+  if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+    navigator.sendBeacon(url)
+    return
+  }
+  fetch(url, { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => {})
 }
 
 export function apiSearch(payload, signal) {

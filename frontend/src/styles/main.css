@@ -205,12 +205,16 @@ button, input, textarea, select {
   align-items: center;
   gap: 6px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
   white-space: nowrap;
   flex-shrink: 0;
 }
 .status-indicator.ready {
   color: var(--service-ready-text);
+}
+.status-indicator.busy {
+  color: var(--warning-text);
 }
 .status-indicator.loading {
   color: var(--info-text);
@@ -222,7 +226,8 @@ button, input, textarea, select {
   background: currentColor;
   flex-shrink: 0;
 }
-.status-indicator.loading .status-dot {
+.status-indicator.loading .status-dot,
+.status-indicator.busy .status-dot {
   animation: pulse 1.4s ease-in-out infinite;
 }
 
@@ -407,16 +412,17 @@ button, input, textarea, select {
 }
 
 .search-textarea {
+  display: block;
   width: 100%;
-  min-height: 42px;
-  max-height: 140px;
-  padding: 9px 34px 9px 12px;
+  min-height: 84px;
+  max-height: 220px;
+  padding: 10px 36px 10px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--section-border);
   background: var(--page);
   color: var(--text);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.55;
   resize: vertical;
   transition:
     border-color var(--motion-fast) var(--motion-ease-out),
@@ -435,11 +441,10 @@ button, input, textarea, select {
 
 .search-clear-btn {
   position: absolute;
-  right: 7px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 22px;
-  height: 22px;
+  right: 8px;
+  top: 8px;
+  width: 24px;
+  height: 24px;
   border-radius: var(--radius-sm);
   border: none;
   background: transparent;
@@ -457,8 +462,8 @@ button, input, textarea, select {
 
 .search-submit-btn {
   height: auto;
-  min-height: 42px;
-  padding: 0 18px;
+  min-height: 84px;
+  padding: 0 22px;
   border-radius: var(--radius-sm);
   font-size: 13.5px;
 }
@@ -907,6 +912,7 @@ button, input, textarea, select {
   padding: 8px 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--cell-border) 85%, transparent);
   vertical-align: middle;
+  transition: filter 200ms var(--motion-ease-out), opacity 200ms var(--motion-ease-out);
 }
 
 /* 保留原版按类别整行底色；选中态以整体微轮廓/加粗标签体现，避免单边装饰条 */
@@ -923,8 +929,14 @@ button, input, textarea, select {
 .result-table tbody tr:hover {
   box-shadow: inset 0 0 0 9999px var(--hover-overlay);
 }
-.result-table tbody tr.is-selected {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 55%, transparent);
+.result-table tbody tr.is-selected td {
+  box-shadow: inset 0 1px 0 var(--primary), inset 0 -1px 0 var(--primary);
+}
+.result-table tbody tr.is-selected td:first-child {
+  box-shadow: inset 1px 1px 0 var(--primary), inset 0 -1px 0 var(--primary);
+}
+.result-table tbody tr.is-selected td:last-child {
+  box-shadow: inset -1px 1px 0 var(--primary), inset 0 -1px 0 var(--primary);
 }
 .result-table tbody tr.is-selected .tag-link {
   font-weight: 700;
@@ -1126,7 +1138,7 @@ tr:hover .row-action-btn,
   box-shadow: inset 0 0 0 9999px var(--hover-overlay);
 }
 .rec-item.is-selected {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--primary);
 }
 
 .rec-body {
@@ -1400,7 +1412,6 @@ tr:hover .row-action-btn,
   font-size: 13.5px;
   line-height: 1.72;
   color: var(--text);
-  max-width: 72ch;
 }
 .md-content h1, .md-content h2, .md-content h3, .md-content h4 {
   color: var(--section-heading);
@@ -1672,6 +1683,7 @@ tr:hover .row-action-btn,
   }
   .search-submit-btn {
     width: 100%;
+    min-height: 40px;
   }
   .hide-sm {
     display: none;

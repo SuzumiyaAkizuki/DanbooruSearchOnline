@@ -67,7 +67,7 @@ function onNsfwChange() {
         <textarea
           v-model="store.query.value"
           class="search-textarea"
-          rows="1"
+          rows="3"
           placeholder="输入中文/英文画面描述、角色特征或标签（支持空格、逗号、顿号分隔独立概念，Enter 搜索，Shift+Enter 换行）"
           @keydown="onKeydown"
         />

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
@@ -155,13 +155,65 @@ def _is_same_origin(request: Request) -> bool:
     return origin_host == req_host
 
 
-def _status_payload() -> dict[str, Any]:
+_NEXT_CLIENT_TTL_SECONDS = 45.0
+_NEXT_CLIENT_MAX_ENTRIES = 20_000
+_ACTIVE_NEXT_CLIENTS: dict[str, float] = {}
+
+
+def _prune_next_clients(now: float) -> None:
+    cutoff = now - _NEXT_CLIENT_TTL_SECONDS
+    expired = [cid for cid, ts in _ACTIVE_NEXT_CLIENTS.items() if ts < cutoff]
+    for cid in expired:
+        _ACTIVE_NEXT_CLIENTS.pop(cid, None)
+
+
+def _touch_next_client(client_id: str | None) -> None:
+    if not client_id:
+        return
+    cid = client_id.strip()
+    if not cid or len(cid) > 64:
+        return
+    now = time.monotonic()
+    _prune_next_clients(now)
+    if cid not in _ACTIVE_NEXT_CLIENTS and len(_ACTIVE_NEXT_CLIENTS) >= _NEXT_CLIENT_MAX_ENTRIES:
+        oldest = min(_ACTIVE_NEXT_CLIENTS, key=_ACTIVE_NEXT_CLIENTS.get)
+        _ACTIVE_NEXT_CLIENTS.pop(oldest, None)
+    _ACTIVE_NEXT_CLIENTS[cid] = now
+
+
+def _leave_next_client(client_id: str | None) -> None:
+    if not client_id:
+        return
+    _ACTIVE_NEXT_CLIENTS.pop(client_id.strip(), None)
+
+
+def _get_online_session_count() -> int:
+    _prune_next_clients(time.monotonic())
+    nicegui_count = 0
+    try:
+        from webui.controller import _get_active_ui_session_count
+        nicegui_count = int(_get_active_ui_session_count())
+    except Exception:
+        nicegui_count = 0
+    return len(_ACTIVE_NEXT_CLIENTS) + nicegui_count
+
+
+def _status_payload(client_id: str | None = None) -> dict[str, Any]:
+    _touch_next_client(client_id)
+    ready = bool(DanbooruTagger.is_ready())
+    load = DanbooruTagger.get_load_snapshot()
+    active = int(load.get("active", 0))
+    waiting = int(load.get("waiting", 0))
+    capacity = int(load.get("capacity", 1) or 1)
+    busy = bool(ready and (waiting > 0 or active >= capacity))
     return {
-        "ready": DanbooruTagger.is_ready(),
-        "startup_status": DanbooruTagger.get_startup_status(),
+        "ready": ready,
+        "busy": busy,
+        "startup_status": "" if ready else DanbooruTagger.get_startup_status(),
+        "online_sessions": _get_online_session_count(),
         "total_searches": int(counter.get()),
         "total_visits": int(counter.get_visits()),
-        "load": DanbooruTagger.get_load_snapshot(),
+        "load": load,
     }
 
 
@@ -203,7 +255,7 @@ def create_next_app_router(
         return FileResponse(candidate, media_type=media_type, headers=_ASSET_HEADERS)
 
     @router.get("/web-api/bootstrap")
-    async def web_bootstrap():
+    async def web_bootstrap(client_id: str | None = Query(default=None, max_length=64)):
         ui_text = _resolve_ui_text_payload()
         theme = load_theme()
         return api_json({
@@ -225,12 +277,22 @@ def create_next_app_router(
                 "related_rec_page_size": RELATED_REC_PAGE_SIZE,
                 "group_render_tag_limit": GROUP_RENDER_TAG_LIMIT,
             },
-            "status": _status_payload(),
+            "status": _status_payload(client_id),
         })
 
     @router.get("/web-api/status")
-    async def web_status():
-        return api_json(_status_payload())
+    async def web_status(client_id: str | None = Query(default=None, max_length=64)):
+        return api_json(_status_payload(client_id))
+
+    @router.post("/web-api/presence/leave")
+    async def web_presence_leave(
+        request: Request,
+        client_id: str | None = Query(default=None, max_length=64),
+    ):
+        if not _is_same_origin(request):
+            return api_json({"error": "forbidden"}, status=403)
+        _leave_next_client(client_id)
+        return api_json({"ok": True})
 
     @router.post("/web-api/search")
     async def web_search(body: WebSearchIn, request: Request):
@@ -249,7 +311,8 @@ def create_next_app_router(
         layers = [layer for layer in body.target_layers if layer in _VALID_LAYERS] or list(_VALID_LAYERS)
         categories = [cat for cat in body.target_categories if cat in _VALID_CATEGORIES] or list(_VALID_CATEGORIES)
         group_mode = body.group_mode if body.group_mode in _VALID_GROUP_MODES else "off"
-        effective_nsfw = bool(nsfw_allowed() and body.show_nsfw)
+        platform_allows_nsfw = bool(nsfw_allowed())
+        effective_nsfw = bool(platform_allows_nsfw and body.show_nsfw)
 
         t0 = time.perf_counter()
         tagger = await get_tagger()
@@ -264,6 +327,7 @@ def create_next_app_router(
             target_categories=categories,
             group_mode=group_mode,
             max_per_group=body.max_per_group,
+            retain_nsfw_results=platform_allows_nsfw,
         )
         resp = await tagger.search_async(req)
         took_ms = (time.perf_counter() - t0) * 1000.0

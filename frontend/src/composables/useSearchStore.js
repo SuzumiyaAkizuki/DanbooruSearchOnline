@@ -8,6 +8,7 @@ import {
   apiWorkspaceMetadata,
   fetchBootstrap,
   fetchStatus,
+  notifyPresenceLeave,
 } from '../lib/api.js'
 import { applyThemeMode, injectThemePalette, resolveInitialThemeMode } from '../lib/theme.js'
 import {
@@ -77,10 +78,12 @@ export function createSearchStore() {
 
   const status = reactive({
     ready: false,
+    busy: false,
     startup_status: '正在连接服务…',
+    online_sessions: 0,
     total_searches: 0,
     total_visits: 0,
-    load: { active: 0, waiting: 0 },
+    load: { active: 0, waiting: 0, capacity: 1 },
   })
 
   const themeMode = ref('light')
@@ -1023,10 +1026,19 @@ export function createSearchStore() {
   // ── 初始化与状态轮询 ─────────────────────────────────────────────────────
 
   let statusTimer = null
+  const clientId =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? `next-${crypto.randomUUID()}`
+      : `next-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+
+  function onPageHide() {
+    notifyPresenceLeave(clientId)
+  }
 
   async function init() {
     try {
-      const data = await fetchBootstrap()
+      window.addEventListener('pagehide', onPageHide)
+      const data = await fetchBootstrap(clientId)
       platform.value = data.platform || 'local'
       nsfwAllowed.value = Boolean(data.nsfw_allowed)
       appVersion.value = data.app_version || 'dev'
@@ -1056,10 +1068,10 @@ export function createSearchStore() {
         scheduleRecommendations(true)
       }
 
-      // 状态轮询（未就绪时 2.5s，就绪后 30s 刷新页脚统计）
+      // 状态轮询（未就绪时 2.5s，就绪后 15s 维持在线心跳与服务状态刷新）
       const poll = async () => {
         try {
-          const s = await fetchStatus()
+          const s = await fetchStatus(clientId)
           const becameReady = !status.ready && s.ready
           Object.assign(status, s)
           if (becameReady && workspace.value.selected.length) {
@@ -1069,15 +1081,17 @@ export function createSearchStore() {
         } catch {
           // ignore transient poll errors
         }
-        statusTimer = window.setTimeout(poll, status.ready ? 30_000 : 2_500)
+        statusTimer = window.setTimeout(poll, status.ready ? 15_000 : 2_500)
       }
-      statusTimer = window.setTimeout(poll, status.ready ? 30_000 : 2_500)
+      statusTimer = window.setTimeout(poll, status.ready ? 15_000 : 2_500)
     } catch (err) {
       bootstrapError.value = err.message || '初始化失败'
     }
   }
 
   function destroy() {
+    window.removeEventListener('pagehide', onPageHide)
+    notifyPresenceLeave(clientId)
     if (statusTimer) window.clearTimeout(statusTimer)
     if (recTimer) window.clearTimeout(recTimer)
     if (searchAbort) searchAbort.abort()
